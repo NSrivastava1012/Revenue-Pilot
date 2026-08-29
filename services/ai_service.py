@@ -1,6 +1,7 @@
 import os
 import re
 import requests
+from flask import session
 
 from models.product import Product
 
@@ -82,38 +83,6 @@ def extract_max_price(query):
     return None
 
 
-def extract_max_price(query):
-
-    query = query.lower()
-
-    patterns = [
-        r"under\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"below\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"less\s+than\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"within\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"upto\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"up\s+to\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"[₹]\s*(\d+(?:,\d+)*)",
-    ]
-
-    for pattern in patterns:
-
-        match = re.search(
-            pattern,
-            query
-        )
-
-        if match:
-
-            price = match.group(1)
-
-            price = price.replace(",", "")
-
-            return int(price)
-
-    return None
-
-
 def search_products(query):
 
     query = query.lower()
@@ -133,7 +102,6 @@ def search_products(query):
         if word not in STOP_WORDS
     ]
 
-    # Remove generic price-related words
     keywords = [
         word
         for word in keywords
@@ -153,11 +121,9 @@ def search_products(query):
 
     for product in products:
 
-        # Don't recommend unavailable products
         if product.stock <= 0:
             continue
 
-        # Apply budget filter
         if (
             max_price is not None
             and product.price > max_price
@@ -188,7 +154,6 @@ def search_products(query):
                 score += 2
                 matched_keywords.append(keyword)
 
-        # Require at least two matching keywords
         if len(set(matched_keywords)) >= 2:
 
             matches.append({
@@ -206,11 +171,15 @@ def search_products(query):
         for item in matches
     ]
 
+
 def get_catalog_text(products):
 
     if not products:
 
-        return "No matching products were found in the merchant catalog."
+        return (
+            "No matching products were found "
+            "in the merchant catalog."
+        )
 
     catalog = []
 
@@ -288,18 +257,231 @@ Answer the customer naturally.
 
     return data["response"]
 
-def run_agent(user_message):
+
+def run_agent(user_message, user_id=1):
 
     import json
 
+    # -------------------------------------------------
+    # Import tools FIRST
+    # -------------------------------------------------
+
     from services.tools import (
         search_catalog,
-        get_product_details
+        get_product_details,
+        add_to_cart,
+        view_cart,
+        remove_from_cart,
+        get_cross_sell_recommendations
     )
 
-    # ---------------------------------
+    # -------------------------------------------------
+    # RevenuePilot demo uses one fixed customer
+    # -------------------------------------------------
+
+    if not user_id:
+        user_id = 1
+
+    print("========================================")
+    print("RevenuePilot Agent")
+    print("User ID:", user_id)
+    print("User message:", user_message)
+    print("========================================")
+
+    # -------------------------------------------------
+    # Handle cross-sell confirmation
+    # -------------------------------------------------
+
+    confirmation_words = {
+        "yes",
+        "yeah",
+        "yep",
+        "sure",
+        "okay",
+        "ok",
+        "add it",
+        "add that",
+        "do it",
+        "please add it",
+        "please add that",
+        "add"
+    }
+
+    normalized_message = (
+        user_message
+        .strip()
+        .lower()
+    )
+
+    pending_product_id = session.get(
+        "pending_cross_sell_product_id"
+    )
+
+    print(
+        "Pending cross-sell product:",
+        pending_product_id
+    )
+
+    # -------------------------------------------------
+    # CONFIRM CROSS-SELL
+    # -------------------------------------------------
+
+    if (
+        pending_product_id is not None
+        and normalized_message in confirmation_words
+    ):
+
+        try:
+
+            pending_product_id = int(
+                pending_product_id
+            )
+
+            print("----------------------------------------")
+            print("Adding cross-sell product")
+            print("User ID:", user_id)
+            print(
+                "Product ID:",
+                pending_product_id
+            )
+            print("----------------------------------------")
+
+            # Actually add the product
+            add_result = add_to_cart(
+                user_id=user_id,
+                product_id=pending_product_id,
+                quantity=1
+            )
+
+            print(
+                "Add-to-cart result:",
+                add_result
+            )
+
+            # -----------------------------------------
+            # IMPORTANT:
+            # Verify the cart after adding
+            # -----------------------------------------
+
+            cart_result = view_cart(
+                user_id
+            )
+
+            print(
+                "Cart after cross-sell:",
+                cart_result
+            )
+
+            # -----------------------------------------
+            # Only claim success if DB/cart confirms it
+            # -----------------------------------------
+
+            if (
+                add_result.get("success")
+                and cart_result.get("success")
+            ):
+
+                # Find the added product in cart
+                added_product = None
+
+                for item in cart_result.get(
+                    "items",
+                    []
+                ):
+
+                    if (
+                        item.get("product_id")
+                        == pending_product_id
+                    ):
+
+                        added_product = item
+                        break
+
+                if added_product:
+
+                    # Clear pending recommendation
+                    session.pop(
+                        "pending_cross_sell_product_id",
+                        None
+                    )
+
+                    session.modified = True
+
+                    print(
+                        "CROSS-SELL SUCCESS:"
+                    )
+
+                    print(
+                        "Product:",
+                        added_product.get("name")
+                    )
+
+                    print(
+                        "Quantity:",
+                        added_product.get("quantity")
+                    )
+
+                    print(
+                        "Cart total:",
+                        cart_result.get("total")
+                    )
+
+                    return {
+                        "success": True,
+                        "tool": "add_to_cart",
+                        "results": {
+                            "added": add_result,
+                            "cart": cart_result
+                        },
+                        "response": (
+                            f"{added_product['name']} "
+                            f"has been added to your cart."
+                        )
+                    }
+
+            # -----------------------------------------
+            # If verification failed
+            # -----------------------------------------
+
+            print(
+                "WARNING: Add-to-cart could not "
+                "be verified."
+            )
+
+            return {
+                "success": False,
+                "tool": "add_to_cart",
+                "results": {
+                    "add_result": add_result,
+                    "cart_result": cart_result
+                },
+                "response": (
+                    "I couldn't verify that the "
+                    "recommended product was added "
+                    "to your cart."
+                )
+            }
+
+        except Exception as e:
+
+            print(
+                "Cross-sell error:",
+                str(e)
+            )
+
+            return {
+                "success": False,
+                "tool": "add_to_cart",
+                "results": {},
+                "response": (
+                    "I couldn't add the recommended "
+                    "product to your cart."
+                )
+            }
+
+    # -------------------------------------------------
     # 1. Ask Ollama to select a tool
-    # ---------------------------------
+    # -------------------------------------------------
 
     router_prompt = f"""
 You are the routing system for RevenuePilot.
@@ -314,28 +496,66 @@ Use this when the customer wants to find products.
 2. get_product_details
 Use this when the customer asks about a specific product.
 
-For search_catalog return JSON with these fields:
+3. add_to_cart
+Use this when the customer wants to add a product
+to their shopping cart.
 
-tool
-keyword
-category
-max_price
+4. view_cart
+Use this when the customer wants to see their cart,
+cart items, quantities, or total.
 
-Example:
+5. remove_from_cart
+Use this when the customer wants to remove a product
+from their cart.
 
-tool = search_catalog
-keyword = running shoes
-category = null
-max_price = 4000
+For add_to_cart return:
 
-For get_product_details return JSON with:
+tool = add_to_cart
+product_id = number
+quantity = number
 
-tool
-product_id
+For view_cart return:
 
-Example:
+tool = view_cart
 
-tool = get_product_details
+For remove_from_cart return:
+
+tool = remove_from_cart
+product_id = number
+
+Examples:
+
+Customer:
+Add product 1 to my cart
+
+Return:
+
+tool = add_to_cart
+product_id = 1
+quantity = 1
+
+Customer:
+Add 2 of product 1 to my cart
+
+Return:
+
+tool = add_to_cart
+product_id = 1
+quantity = 2
+
+Customer:
+What's in my cart?
+
+Return:
+
+tool = view_cart
+
+Customer:
+Remove product 1 from my cart
+
+Return:
+
+tool = remove_from_cart
 product_id = 1
 
 IMPORTANT:
@@ -388,11 +608,14 @@ CUSTOMER REQUEST:
 
     router_result = response.json()["response"]
 
-    print("Agent decision:", router_result)
+    print(
+        "Agent decision:",
+        router_result
+    )
 
-    # ---------------------------------
+    # -------------------------------------------------
     # 2. Parse JSON
-    # ---------------------------------
+    # -------------------------------------------------
 
     try:
 
@@ -404,39 +627,53 @@ CUSTOMER REQUEST:
 
         return {
             "success": False,
-            "message": "The AI returned an invalid tool decision."
+            "message": (
+                "The AI returned an invalid "
+                "tool decision."
+            )
         }
 
-    # Normalize values returned as the string "null"
+    # -------------------------------------------------
+    # Normalize null values
+    # -------------------------------------------------
+
     if decision.get("category") == "null":
         decision["category"] = None
-    
+
     if decision.get("keyword") == "null":
         decision["keyword"] = None
-    
+
     if decision.get("max_price") == "null":
         decision["max_price"] = None
-    # ---------------------------------
-    # 3. Validate tool
-    # ---------------------------------
 
-    tool_name = decision.get("tool")
+    # -------------------------------------------------
+    # 3. Validate tool
+    # -------------------------------------------------
+
+    tool_name = decision.get(
+        "tool"
+    )
 
     allowed_tools = {
         "search_catalog",
-        "get_product_details"
+        "get_product_details",
+        "add_to_cart",
+        "view_cart",
+        "remove_from_cart"
     }
 
     if tool_name not in allowed_tools:
 
         return {
             "success": False,
-            "message": "The AI selected an invalid tool."
+            "message": (
+                "The AI selected an invalid tool."
+            )
         }
 
-    # ---------------------------------
+    # -------------------------------------------------
     # 4. Search catalog
-    # ---------------------------------
+    # -------------------------------------------------
 
     if tool_name == "search_catalog":
 
@@ -466,9 +703,69 @@ CUSTOMER REQUEST:
             results
         )
 
-        final_response = generate_final_response(
-            user_message,
-            results
+        # -------------------------------------------------
+        # Cross-sell recommendation
+        # -------------------------------------------------
+
+        cross_sell = []
+
+        if results:
+
+            primary_product_id = (
+                results[0]["id"]
+            )
+
+            cross_sell = (
+                get_cross_sell_recommendations(
+                    primary_product_id
+                )
+            )
+
+        if cross_sell:
+
+            recommendation = cross_sell[0]
+
+            # Save recommended product
+            # for the next "yes"
+            session[
+                "pending_cross_sell_product_id"
+            ] = recommendation["id"]
+
+            session.modified = True
+
+            print(
+                "Saved pending cross-sell:",
+                recommendation["id"]
+            )
+
+            cross_sell_result = {
+                "primary_products": results,
+                "cross_sell": recommendation
+            }
+
+            final_response = (
+                generate_final_response(
+                    user_message,
+                    cross_sell_result
+                )
+            )
+
+            return {
+                "success": True,
+                "tool": "search_catalog",
+                "results": cross_sell_result,
+                "response": final_response
+            }
+
+        # -------------------------------------------------
+        # No cross-sell available
+        # -------------------------------------------------
+
+        final_response = (
+            generate_final_response(
+                user_message,
+                results
+            )
         )
 
         return {
@@ -478,9 +775,9 @@ CUSTOMER REQUEST:
             "response": final_response
         }
 
-    # ---------------------------------
+    # -------------------------------------------------
     # 5. Product details
-    # ---------------------------------
+    # -------------------------------------------------
 
     if tool_name == "get_product_details":
 
@@ -497,9 +794,11 @@ CUSTOMER REQUEST:
             result
         )
 
-        final_response = generate_final_response(
-            user_message,
-            result
+        final_response = (
+            generate_final_response(
+                user_message,
+                result
+            )
         )
 
         return {
@@ -508,6 +807,131 @@ CUSTOMER REQUEST:
             "results": result,
             "response": final_response
         }
+
+    # -------------------------------------------------
+    # 6. Add to cart
+    # -------------------------------------------------
+
+    if tool_name == "add_to_cart":
+
+        product_id = decision.get(
+            "product_id"
+        )
+
+        quantity = decision.get(
+            "quantity",
+            1
+        )
+
+        result = add_to_cart(
+
+            user_id=user_id,
+
+            product_id=product_id,
+
+            quantity=quantity
+        )
+
+        print(
+            "Tool result:",
+            result
+        )
+
+        # Verify successful cart update
+        cart_result = view_cart(
+            user_id
+        )
+
+        print(
+            "Cart after add:",
+            cart_result
+        )
+
+        final_response = (
+            generate_final_response(
+                user_message,
+                result
+            )
+        )
+
+        return {
+            "success": result.get(
+                "success",
+                False
+            ),
+            "tool": "add_to_cart",
+            "results": {
+                "add_result": result,
+                "cart": cart_result
+            },
+            "response": final_response
+        }
+
+    # -------------------------------------------------
+    # 7. View cart
+    # -------------------------------------------------
+
+    if tool_name == "view_cart":
+
+        result = view_cart(
+            user_id
+        )
+
+        print(
+            "Tool result:",
+            result
+        )
+
+        final_response = (
+            generate_final_response(
+                user_message,
+                result
+            )
+        )
+
+        return {
+            "success": True,
+            "tool": "view_cart",
+            "results": result,
+            "response": final_response
+        }
+
+    # -------------------------------------------------
+    # 8. Remove from cart
+    # -------------------------------------------------
+
+    if tool_name == "remove_from_cart":
+
+        product_id = decision.get(
+            "product_id"
+        )
+
+        result = remove_from_cart(
+
+            user_id=user_id,
+
+            product_id=product_id
+        )
+
+        print(
+            "Tool result:",
+            result
+        )
+
+        final_response = (
+            generate_final_response(
+                user_message,
+                result
+            )
+        )
+
+        return {
+            "success": True,
+            "tool": "remove_from_cart",
+            "results": result,
+            "response": final_response
+        }
+
 
 def generate_final_response(
     user_message,
@@ -532,6 +956,16 @@ STRICT RULES:
 8. Respect the customer's budget.
 9. Do not claim that an order was placed.
 10. Do not claim that payment was completed.
+11. If the tool result contains "cross_sell", recommend
+    that product as an optional complementary product.
+12. Clearly distinguish the customer's requested product
+    from the optional cross-sell recommendation.
+13. Ask whether the customer wants the recommended
+    complementary product added to their cart.
+14. Never claim that the cross-sell product was added
+    unless the tool result confirms it.
+15. If the tool result confirms that a product was added,
+    clearly tell the customer that it was added.
 
 CUSTOMER REQUEST:
 

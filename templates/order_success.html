@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Order Confirmed | RevenuePilot</title>
+
+    <style>
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f7f7fb;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 100px auto;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .card {
+            background: white;
+            padding: 45px;
+            border-radius: 16px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+        }
+
+        .success {
+            font-size: 55px;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+        }
+
+        .order-id {
+            color: #666;
+            margin: 15px 0;
+        }
+
+        .total {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+
+        .home {
+            display: inline-block;
+            padding: 13px 25px;
+            background: #635bff;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="card">
+
+        <div class="success">
+            ✓
+        </div>
+
+        <h1>
+            Order Confirmed!
+        </h1>
+
+        <p class="order-id">
+            Order #{{ order.id }}
+        </p>
+
+        <div class="total">
+            ₹{{ order.total_amount }}
+        </div>
+
+        <p>
+            Your order has been placed successfully.
+        </p>
+
+        <a href="/" class="home">
+            Continue Shopping
+        </a>
+
+    </div>
+
+</div>
+
+</body>
+
+</html>

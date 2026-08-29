@@ -25,20 +25,22 @@
 
     <div class="nav-right">
 
-        <div class="test-mode">
-            ● TEST MODE
-        </div>
-
-        <button class="cart-button"
-                onclick="scrollToCart()">
-
-            🛒 Cart
-
-            <span id="cart-count">0</span>
-
-        </button>
-
+    <div class="test-mode">
+        ● TEST MODE
     </div>
+
+    <a href="/orders">
+        Orders
+    </a>
+
+    <a href="/cart">
+        🛒 Cart
+        {% if cart_count > 0 %}
+            ({{ cart_count }})
+        {% endif %}
+    </a>
+
+</div>
 
 </header>
 
@@ -257,22 +259,72 @@
 
             <div id="cart-items">
 
-                <div class="empty-cart">
+                {% if cart_count > 0 %}
 
-                    🛒
+                    <!-- CART HAS ITEMS -->
 
-                    <h3>
-                        Your cart is empty
-                    </h3>
+                    <div class="cart-preview">
 
-                    <p>
-                        Add a product to get started.
-                    </p>
+                        <div class="cart-preview-header">
 
-                </div>
+                            <h3>
+                                🛒 Your Cart
+                            </h3>
+
+                            <a href="/cart">
+                                View Cart →
+                            </a>
+
+                        </div>
+
+
+                        <div class="cart-preview-info">
+
+                            <span>
+
+                                {{ cart_count }}
+
+                                item{{ 's' if cart_count != 1 else '' }}
+
+                            </span>
+
+
+                            <strong>
+
+                                ₹{{ "{:,}".format(cart_total) }}
+
+                            </strong>
+
+                        </div>
+
+                    </div>
+
+                {% else %}
+
+                    <!-- EMPTY CART -->
+
+                    <div class="empty-cart">
+
+                        <div class="empty-cart-icon">
+                            🛒
+                        </div>
+
+                        <div id="cart-status">
+                            Cart is empty
+                        </div>
+
+                        <p>
+                            Add a product to get started.
+                        </p>
+
+                    </div>
+
+                {% endif %}
 
             </div>
 
+
+            <!-- TOTAL -->
 
             <div class="cart-total">
 
@@ -281,18 +333,37 @@
                 </span>
 
                 <strong id="cart-total">
-                    ₹0
+
+                    ₹{{ "{:,}".format(cart_total) }}
+
                 </strong>
 
             </div>
 
-            <button
-                class="checkout-button"
-                onclick="checkout()">
 
-                Proceed to Payment →
+            <!-- CHECKOUT -->
 
-            </button>
+            {% if cart_count > 0 %}
+
+                <a
+                    href="/checkout"
+                    class="checkout-button">
+
+                    Proceed to Checkout →
+
+                </a>
+
+            {% else %}
+
+                <button
+                    class="checkout-button"
+                    disabled>
+
+                    Proceed to Checkout →
+
+                </button>
+
+            {% endif %}
 
         </div>
 

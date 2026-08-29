@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>RevenuePilot | Orders</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+
+<body>
+
+
+<!-- NAVBAR -->
+
+<header class="navbar">
+
+    <div class="logo">
+        Revenue<span>Pilot</span>
+    </div>
+
+    <div class="nav-right">
+
+        <div class="test-mode">
+            ● TEST MODE
+        </div>
+
+        <a href="/">
+            Shop
+        </a>
+
+        <a href="/cart">
+            🛒 Cart
+        </a>
+
+    </div>
+
+</header>
+
+
+
+<main>
+
+
+    <!-- ORDERS -->
+
+    <section class="orders-section">
+
+        <p class="section-label">
+            ORDER HISTORY
+        </p>
+
+        <div class="orders-heading">
+
+            <div>
+
+                <h1>
+                    Your Orders
+                </h1>
+
+                <p>
+                    View your previous purchases and order details.
+                </p>
+
+            </div>
+
+        </div>
+
+
+
+        {% if orders %}
+
+            <div class="orders-list">
+
+                {% for order in orders %}
+
+                    <div class="order-card">
+
+
+                        <!-- ORDER HEADER -->
+
+                        <div class="order-header">
+
+                            <div>
+
+                                <span class="order-label">
+                                    ORDER #{{ order.id }}
+                                </span>
+
+                                <h2>
+                                    ₹{{ "{:,.0f}".format(order.total_amount) }}
+                                </h2>
+
+                            </div>
+
+
+                            <span class="order-status">
+                                {{ order.status|capitalize }}
+                            </span>
+
+                        </div>
+
+
+
+                        <!-- DATE -->
+
+                        <div class="order-date">
+
+                            {% if order.created_at %}
+
+                                {{ order.created_at.strftime("%d %b %Y, %I:%M %p") }}
+
+                            {% else %}
+
+                                Date unavailable
+
+                            {% endif %}
+
+                        </div>
+
+
+
+                        <!-- ITEMS -->
+
+                        <div class="order-items">
+
+                            {% for item in order.items %}
+
+                                <div class="order-item">
+
+                                    <div class="order-item-info">
+
+                                        <strong>
+                                            {{ item.product_name }}
+                                        </strong>
+
+                                        <span>
+                                            ₹{{ "{:,.0f}".format(item.price) }}
+                                            ×
+                                            {{ item.quantity }}
+                                        </span>
+
+                                    </div>
+
+
+                                    <strong>
+                                        ₹{{ "{:,.0f}".format(item.subtotal) }}
+                                    </strong>
+
+                                </div>
+
+                            {% endfor %}
+
+                        </div>
+
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+
+        {% else %}
+
+            <!-- EMPTY ORDERS -->
+
+            <div class="orders-empty">
+
+                <div class="orders-empty-icon">
+                    📦
+                </div>
+
+                <h2>
+                    No orders yet
+                </h2>
+
+                <p>
+                    Your completed purchases will appear here.
+                </p>
+
+                <a href="/" class="shop-button">
+                    Start Shopping →
+                </a>
+
+            </div>
+
+        {% endif %}
+
+
+    </section>
+
+
+</main>
+
+
+<footer>
+
+    <p>
+        RevenuePilot · AI Commerce Demo · Razorpay Test Mode
+    </p>
+
+</footer>
+
+
+</body>
+
+</html>

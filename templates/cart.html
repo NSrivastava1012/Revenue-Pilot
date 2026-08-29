@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Your Cart | RevenuePilot</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f7f7fb;
+            color: #171717;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+        }
+
+        .cart-item {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+
+        .product-name {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .product-info {
+            color: #666;
+            margin-top: 8px;
+        }
+
+        .subtotal {
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .cart-total {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-top: 25px;
+
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .total {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .checkout-btn {
+            background: #635bff;
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        .checkout-btn:hover {
+            opacity: 0.9;
+        }
+
+        .empty {
+            background: white;
+            padding: 50px;
+            text-align: center;
+            border-radius: 12px;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 20px;
+            color: #635bff;
+            text-decoration: none;
+        }
+
+        .quantity-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .quantity-controls button {
+            width: 30px;
+            height: 30px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 18px;
+        }
+
+        .quantity-controls span {
+            min-width: 25px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .remove-btn {
+            margin-top: 10px;
+            background: #fff;
+            color: #d33;
+            border: 1px solid #d33;
+            padding: 7px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .remove-btn:hover {
+            background: #d33;
+            color: white;
+        }
+
+        .checkout-btn {
+            display: inline-block;
+            text-decoration: none;
+            text-align: center;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🛒 Your Cart</h1>
+
+    {% if items %}
+
+        {% for item in items %}
+
+        <div class="cart-item">
+
+            <div>
+
+                <div class="product-name">
+                    {{ item.product.name }}
+                </div>
+
+                <div class="product-info">
+
+                    ₹{{ item.product.price }}
+
+                    <div class="quantity-controls">
+
+                        <button
+                            onclick="changeQuantity(
+                                {{ item.product.id }},
+                                {{ item.quantity - 1 }}
+                            )">
+                                −
+                        </button>
+
+                        <span>
+                            {{ item.quantity }}
+                        </span>
+
+                        <button
+                            onclick="changeQuantity(
+                                {{ item.product.id }},
+                                {{ item.quantity + 1 }}
+                            )">
+                                +
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div>
+
+                <div class="subtotal">
+
+                    ₹{{ item.subtotal }}
+
+                </div>
+
+                <button
+                    class="remove-btn"
+                    onclick="removeItem(
+                        {{ item.product.id }}
+                    )">
+
+                        Remove
+
+                </button>
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+        <div class="cart-total">
+
+            <div>
+
+                <div>Total</div>
+
+                <div class="total">
+                    ₹{{ total }}
+                </div>
+
+            </div>
+
+            <a
+                href="/checkout"
+                class="checkout-btn">
+
+                    Proceed to Checkout
+
+            </a>
+
+        </div>
+
+    {% else %}
+
+        <div class="empty">
+
+            <h2>Your cart is empty</h2>
+
+            <p>
+                Ask RevenuePilot to help you find something.
+            </p>
+
+        </div>
+
+    {% endif %}
+
+    <a href="/" class="back">
+        ← Continue Shopping
+    </a>
+
+</div>
+
+<script>
+
+async function changeQuantity(
+    productId,
+    quantity
+) {
+
+    if (quantity <= 0) {
+
+        await removeItem(productId);
+
+        return;
+    }
+
+    const response = await fetch(
+        "/cart/update",
+        {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                product_id: productId,
+                quantity: quantity
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!result.success) {
+
+        alert(result.message);
+
+        return;
+    }
+
+    location.reload();
+}
+
+
+async function removeItem(
+    productId
+) {
+
+    const response = await fetch(
+        "/cart/update",
+        {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                product_id: productId,
+                quantity: 0
+            })
+        }
+    );
+
+    const result = await response.json();
+
+    if (!result.success) {
+
+        alert(result.message);
+
+        return;
+    }
+
+    location.reload();
+}
+
+</script>
+
+</body>
+
+</html>
