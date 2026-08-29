@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>RevenuePilot | AI Commerce</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+</head>
+
+<body>
+
+<header class="navbar">
+
+    <div class="logo">
+        Revenue<span>Pilot</span>
+    </div>
+
+    <div class="nav-right">
+
+        <div class="test-mode">
+            ● TEST MODE
+        </div>
+
+        <button class="cart-button"
+                onclick="scrollToCart()">
+
+            🛒 Cart
+
+            <span id="cart-count">0</span>
+
+        </button>
+
+    </div>
+
+</header>
+
+
+<main>
+
+    <!-- HERO -->
+
+    <section class="hero">
+
+        <div class="hero-content">
+
+            <p class="eyebrow">
+                AI-POWERED COMMERCE
+            </p>
+
+            <h1>
+                Shop smarter with
+                <span>RevenuePilot.</span>
+            </h1>
+
+            <p class="hero-description">
+                Tell our AI what you're looking for.
+                It will find the right products,
+                suggest useful add-ons and help
+                you complete your purchase.
+            </p>
+
+        </div>
+
+    </section>
+
+
+    <!-- AI ASSISTANT -->
+
+    <section class="assistant-section">
+
+        <div class="section-label">
+            🤖 AI SHOPPING ASSISTANT
+        </div>
+
+        <div class="assistant-card">
+
+            <div class="assistant-header">
+
+                <div class="bot-icon">
+                    🤖
+                </div>
+
+                <div>
+
+                    <h2>
+                        What are you looking for?
+                    </h2>
+
+                    <p>
+                        Describe what you need and I'll
+                        help you find it.
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <div class="chat-message bot-message">
+
+                <div class="message-avatar">
+                    🤖
+                </div>
+
+                <div class="message-content">
+
+                    <p>
+                        Hi! I'm your AI shopping assistant.
+                        Try something like:
+                    </p>
+
+                    <div class="suggestion">
+                        "I need running shoes under ₹4,000"
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="chat-input">
+
+                <input
+                    type="text"
+                    id="user-message"
+                    placeholder="Tell me what you're looking for..."
+                >
+
+                <button onclick="sendMessage()">
+                    Send →
+                </button>
+
+            </div>
+
+            <div id="chat-response"></div>
+
+        </div>
+
+    </section>
+
+
+    <!-- PRODUCTS -->
+
+    <section class="products-section">
+
+        <div class="section-heading">
+
+            <div>
+
+                <p class="section-label">
+                    MERCHANT CATALOG
+                </p>
+
+                <h2>
+                    Featured Products
+                </h2>
+
+            </div>
+
+        </div>
+
+
+        <div class="product-grid">
+
+            {% for product in products %}
+
+            <div class="product-card">
+
+                <div class="product-image">
+
+                    {% if product.category == "Running" %}
+
+                        👟
+
+                    {% elif product.category == "Fitness" %}
+
+                        ⌚
+
+                    {% elif product.category == "Gym" %}
+
+                        🏋️
+
+                    {% else %}
+
+                        🛍️
+
+                    {% endif %}
+
+                </div>
+
+
+                <div class="product-info">
+
+                    <span class="product-category">
+                        {{ product.category }}
+                    </span>
+
+                    <h3>
+                        {{ product.name }}
+                    </h3>
+
+                    <p>
+                        {{ product.description }}
+                    </p>
+
+                    <div class="product-bottom">
+
+                        <strong>
+                            ₹{{ "{:,}".format(product.price) }}
+                        </strong>
+
+                        <button
+                            onclick="addToCart(
+                                {{ product.id }},
+                                '{{ product.name }}',
+                                {{ product.price }}
+                            )">
+
+                            Add +
+
+                        </button>
+
+                    </div>
+
+                    <small>
+                        {{ product.stock }} available
+                    </small>
+
+                </div>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+    </section>
+
+
+    <!-- CART -->
+
+    <section class="cart-section" id="cart">
+
+        <div class="section-label">
+            YOUR CART
+        </div>
+
+        <div class="cart-card">
+
+            <div id="cart-items">
+
+                <div class="empty-cart">
+
+                    🛒
+
+                    <h3>
+                        Your cart is empty
+                    </h3>
+
+                    <p>
+                        Add a product to get started.
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <div class="cart-total">
+
+                <span>
+                    Total
+                </span>
+
+                <strong id="cart-total">
+                    ₹0
+                </strong>
+
+            </div>
+
+            <button
+                class="checkout-button"
+                onclick="checkout()">
+
+                Proceed to Payment →
+
+            </button>
+
+        </div>
+
+    </section>
+
+</main>
+
+
+<footer>
+
+    <p>
+        RevenuePilot · AI Commerce Demo · Razorpay Test Mode
+    </p>
+
+</footer>
+
+
+<script src="{{ url_for('static', filename='js/app.js') }}">
+</script>
+
+</body>
+
+</html>
