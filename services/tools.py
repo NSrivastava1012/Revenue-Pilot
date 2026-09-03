@@ -5,6 +5,10 @@ from models.cart import CartItem
 from models.order import Order, OrderItem
 
 
+# ============================================================
+# SEARCH CATALOG
+# ============================================================
+
 def search_catalog(
     keyword=None,
     category=None,
@@ -12,23 +16,39 @@ def search_catalog(
 ):
     """
     Search products in the merchant catalog.
+
+    Supports:
+    - Product keywords
+    - Natural-language queries
+    - Price limits
+    - Category filters
+    - Stock filtering
     """
 
     query = Product.query
 
-    # -----------------------------
-    # Price filter
-    # -----------------------------
+    # --------------------------------------------------------
+    # PRICE FILTER
+    # --------------------------------------------------------
 
     if max_price is not None:
 
-        query = query.filter(
-            Product.price <= max_price
-        )
+        try:
+            max_price = float(max_price)
 
-    # -----------------------------
-    # Stock filter
-    # -----------------------------
+            query = query.filter(
+                Product.price <= max_price
+            )
+
+        except (
+            TypeError,
+            ValueError
+        ):
+            pass
+
+    # --------------------------------------------------------
+    # STOCK FILTER
+    # --------------------------------------------------------
 
     query = query.filter(
         Product.stock > 0
@@ -36,92 +56,487 @@ def search_catalog(
 
     products = query.all()
 
-    # -----------------------------
-    # Keyword matching
-    # -----------------------------
+    # --------------------------------------------------------
+    # KEYWORD MATCHING
+    # --------------------------------------------------------
 
     if keyword:
 
-        keyword_words = [
-            word.lower()
-            for word in keyword.split()
-        ]
+        keyword = keyword.lower().strip()
+
+        # Words that do not represent products
+        ignored_words = {
+            "under",
+            "below",
+            "less",
+            "than",
+            "upto",
+            "up",
+            "to",
+            "within",
+            "price",
+            "cost",
+            "rs",
+            "inr",
+            "rupees",
+            "₹",
+            "for",
+            "me",
+            "find",
+            "show",
+            "give",
+            "get",
+            "looking",
+            "need",
+            "want",
+            "some",
+            "a",
+            "an",
+            "the",
+            "product",
+            "products",
+            "item",
+            "items"
+        }
+
+        # ----------------------------------------------------
+        # Clean search words
+        # ----------------------------------------------------
+
+        keyword_words = []
+
+        for word in keyword.split():
+
+            clean_word = (
+                word
+                .replace("₹", "")
+                .replace(",", "")
+                .replace(".", "")
+                .strip()
+            )
+
+            if clean_word.isdigit():
+                continue
+
+            if clean_word in ignored_words:
+                continue
+
+            if clean_word:
+                keyword_words.append(
+                    clean_word
+                )
+
+        # ----------------------------------------------------
+        # Product-type rules
+        #
+        # These prevent:
+        #
+        # "running shoes"
+        #
+        # from returning:
+        #
+        # "running socks"
+        # ----------------------------------------------------
+
+        required_terms = []
+
+        if (
+            "running shoes" in keyword
+            or (
+                "running" in keyword
+                and "shoe" in keyword
+            )
+        ):
+
+            required_terms = [
+                [
+                    "shoe",
+                    "shoes",
+                    "footwear",
+                    "sneaker",
+                    "sneakers"
+                ],
+                [
+                    "running",
+                    "run",
+                    "jogging",
+                    "jog"
+                ]
+            ]
+
+        elif (
+            "gym gloves" in keyword
+            or (
+                "gym" in keyword
+                and "glove" in keyword
+            )
+        ):
+
+            required_terms = [
+                [
+                    "glove",
+                    "gloves"
+                ]
+            ]
+
+        elif (
+            "running socks" in keyword
+            or (
+                "running" in keyword
+                and "sock" in keyword
+            )
+        ):
+
+            required_terms = [
+                [
+                    "sock",
+                    "socks"
+                ]
+            ]
+
+        elif (
+            "sports bottle" in keyword
+            or "water bottle" in keyword
+            or "bottle" in keyword
+        ):
+
+            required_terms = [
+                [
+                    "bottle",
+                    "water",
+                    "hydration"
+                ]
+            ]
+
+        elif (
+            "smart watch" in keyword
+            or "smartwatch" in keyword
+            or "watch" in keyword
+        ):
+
+            required_terms = [
+                [
+                    "watch",
+                    "smartwatch"
+                ]
+            ]
+
+        elif (
+            "running t-shirt" in keyword
+            or "running tshirt" in keyword
+            or "t-shirt" in keyword
+            or "tshirt" in keyword
+        ):
+
+            required_terms = [
+                [
+                    "shirt",
+                    "t-shirt",
+                    "tshirt",
+                    "tee"
+                ]
+            ]
+
+        # ----------------------------------------------------
+        # Synonyms
+        # ----------------------------------------------------
+
+        synonyms = {
+            "shoe": [
+                "shoe",
+                "shoes",
+                "footwear",
+                "sneaker",
+                "sneakers"
+            ],
+
+            "shoes": [
+                "shoe",
+                "shoes",
+                "footwear",
+                "sneaker",
+                "sneakers"
+            ],
+
+            "running": [
+                "running",
+                "run",
+                "jogging",
+                "jog"
+            ],
+
+            "sock": [
+                "sock",
+                "socks"
+            ],
+
+            "socks": [
+                "sock",
+                "socks"
+            ],
+
+            "glove": [
+                "glove",
+                "gloves"
+            ],
+
+            "gloves": [
+                "glove",
+                "gloves"
+            ],
+
+            "bottle": [
+                "bottle",
+                "water",
+                "hydration"
+            ],
+
+            "water": [
+                "bottle",
+                "water",
+                "hydration"
+            ],
+
+            "watch": [
+                "watch",
+                "smartwatch"
+            ],
+
+            "smartwatch": [
+                "watch",
+                "smartwatch"
+            ],
+
+            "shirt": [
+                "shirt",
+                "t-shirt",
+                "tshirt",
+                "tee"
+            ],
+
+            "tshirt": [
+                "shirt",
+                "t-shirt",
+                "tshirt",
+                "tee"
+            ],
+
+            "gym": [
+                "gym",
+                "fitness",
+                "workout",
+                "training"
+            ],
+
+            "fitness": [
+                "gym",
+                "fitness",
+                "workout",
+                "training"
+            ]
+        }
 
         filtered_products = []
 
         for product in products:
 
-            name = product.name.lower()
-            description = product.description.lower()
+            name = (
+                product.name or ""
+            ).lower()
+
+            description = (
+                product.description or ""
+            ).lower()
+
             tags = (
                 product.tags or ""
             ).lower()
 
-            # Product name gets the strongest priority
-            name_matches = sum(
-                word in name
-                for word in keyword_words
-            )
+            product_category = (
+                product.category or ""
+            ).lower()
 
-            # Tags are useful but weaker
-            tag_matches = sum(
-                word in tags
-                for word in keyword_words
-            )
+            product_text = " ".join([
+                name,
+                description,
+                tags,
+                product_category
+            ])
 
-            # A product is considered a strong match
-            # when the important words occur in its name
-            # or multiple relevant tags match.
+            # ------------------------------------------------
+            # REQUIRED PRODUCT TYPE CHECK
+            # ------------------------------------------------
 
-            if name_matches >= len(keyword_words):
+            if required_terms:
 
-                filtered_products.append(product)
+                requirements_satisfied = True
 
-            elif tag_matches >= len(keyword_words):
+                for term_group in required_terms:
 
-                filtered_products.append(product)
+                    group_found = any(
+                        term in product_text
+                        for term in term_group
+                    )
 
-        products = filtered_products
+                    if not group_found:
 
-    # -----------------------------
-    # Category filter
-    # -----------------------------
+                        requirements_satisfied = False
+
+                        break
+
+                if not requirements_satisfied:
+                    continue
+
+            # ------------------------------------------------
+            # Score matching
+            # ------------------------------------------------
+
+            score = 0
+
+            matched_words = 0
+
+            for word in keyword_words:
+
+                word_matched = False
+
+                # Exact name match = strongest
+                if word in name:
+
+                    score += 6
+                    word_matched = True
+
+                # Tags
+                elif word in tags:
+
+                    score += 5
+                    word_matched = True
+
+                # Category
+                elif word in product_category:
+
+                    score += 4
+                    word_matched = True
+
+                # Description
+                elif word in description:
+
+                    score += 2
+                    word_matched = True
+
+                # Synonyms
+                else:
+
+                    for synonym in synonyms.get(
+                        word,
+                        []
+                    ):
+
+                        if synonym in product_text:
+
+                            score += 3
+                            word_matched = True
+
+                            break
+
+                if word_matched:
+
+                    matched_words += 1
+
+            # ------------------------------------------------
+            # If no words matched, reject
+            # ------------------------------------------------
+
+            if (
+                keyword_words
+                and matched_words == 0
+            ):
+                continue
+
+            # ------------------------------------------------
+            # For normal searches require meaningful match
+            # ------------------------------------------------
+
+            if (
+                len(keyword_words) >= 2
+                and matched_words < 1
+            ):
+                continue
+
+            # Bonus when multiple terms match
+            if matched_words >= 2:
+
+                score += 4
+
+            filtered_products.append({
+                "product": product,
+                "score": score
+            })
+
+        # Sort best matches first
+        filtered_products.sort(
+            key=lambda item: item["score"],
+            reverse=True
+        )
+
+        products = [
+            item["product"]
+            for item in filtered_products
+        ]
+
+    # --------------------------------------------------------
+    # CATEGORY FILTER
+    # --------------------------------------------------------
 
     if category:
 
-        category_lower = category.lower()
+        category_lower = (
+            category.lower().strip()
+        )
 
         category_matches = [
+
             product
+
             for product in products
-            if category_lower in product.category.lower()
+
+            if category_lower in (
+                product.category or ""
+            ).lower()
         ]
 
-        # Don't eliminate valid keyword matches if
-        # Ollama guessed a category that isn't used
-        # in our database.
         if category_matches:
 
             products = category_matches
 
-    # -----------------------------
-    # Return clean data
-    # -----------------------------
+    # --------------------------------------------------------
+    # RETURN CLEAN DATA
+    # --------------------------------------------------------
 
     return [
 
         {
             "id": product.id,
+
             "name": product.name,
+
             "description": product.description,
+
             "category": product.category,
+
             "price": product.price,
+
             "stock": product.stock,
+
             "tags": product.tags
         }
 
         for product in products
     ]
+
+
+# ============================================================
+# GET PRODUCT DETAILS
+# ============================================================
 
 def get_product_details(product_id):
 
@@ -137,22 +552,36 @@ def get_product_details(product_id):
         }
 
     return {
+
         "success": True,
+
         "product": {
+
             "id": product.id,
+
             "name": product.name,
+
             "description": product.description,
+
             "category": product.category,
+
             "price": product.price,
+
             "stock": product.stock,
+
             "tags": product.tags
         }
     }
 
+
+# ============================================================
+# ADD TO CART
+# ============================================================
+
 def add_to_cart(
     user_id,
     product_id,
-    quantity=1
+    quantity
 ):
 
     product = Product.query.get(
@@ -181,20 +610,26 @@ def add_to_cart(
         }
 
     cart_item = CartItem.query.filter_by(
+
         user_id=user_id,
+
         product_id=product_id
+
     ).first()
 
     if cart_item:
 
         new_quantity = (
-            cart_item.quantity + quantity
+            cart_item.quantity
+            + quantity
         )
 
         if new_quantity > product.stock:
 
             return {
+
                 "success": False,
+
                 "message": (
                     f"Only {product.stock} "
                     f"units are available."
@@ -208,7 +643,9 @@ def add_to_cart(
         if quantity > product.stock:
 
             return {
+
                 "success": False,
+
                 "message": (
                     f"Only {product.stock} "
                     f"units are available."
@@ -231,18 +668,30 @@ def add_to_cart(
     db.session.commit()
 
     return {
+
         "success": True,
+
         "message": (
             f"{product.name} "
             f"added to your cart."
         ),
+
         "product": {
+
             "id": product.id,
+
             "name": product.name,
+
             "price": product.price,
+
             "quantity": cart_item.quantity
         }
     }
+
+
+# ============================================================
+# VIEW CART
+# ============================================================
 
 def view_cart(user_id):
 
@@ -254,14 +703,18 @@ def view_cart(user_id):
 
     total = 0
 
+    cart_count = 0
+
     for item in items:
 
         subtotal = (
-            item.product.price *
-            item.quantity
+            item.product.price
+            * item.quantity
         )
 
         total += subtotal
+
+        cart_count += item.quantity
 
         cart.append({
 
@@ -277,10 +730,20 @@ def view_cart(user_id):
         })
 
     return {
+
         "success": True,
+
         "items": cart,
-        "total": total
+
+        "total": total,
+
+        "cart_count": cart_count
     }
+
+
+# ============================================================
+# REMOVE FROM CART
+# ============================================================
 
 def remove_from_cart(
     user_id,
@@ -288,30 +751,46 @@ def remove_from_cart(
 ):
 
     item = CartItem.query.filter_by(
+
         user_id=user_id,
+
         product_id=product_id
+
     ).first()
 
     if not item:
 
         return {
+
             "success": False,
-            "message": "Product is not in your cart."
+
+            "message": (
+                "Product is not in your cart."
+            )
         }
 
     product_name = item.product.name
 
-    db.session.delete(item)
+    db.session.delete(
+        item
+    )
 
     db.session.commit()
 
     return {
+
         "success": True,
+
         "message": (
             f"{product_name} "
-            f"removed from your cart."
+            "removed from your cart."
         )
     }
+
+
+# ============================================================
+# UPDATE CART QUANTITY
+# ============================================================
 
 def update_cart_quantity(
     user_id,
@@ -320,40 +799,65 @@ def update_cart_quantity(
 ):
 
     item = CartItem.query.filter_by(
+
         user_id=user_id,
+
         product_id=product_id
+
     ).first()
 
     if not item:
+
         return {
+
             "success": False,
-            "message": "Product is not in your cart."
+
+            "message": (
+                "Product is not in your cart."
+            )
         }
 
-    product = Product.query.get(product_id)
+    product = Product.query.get(
+        product_id
+    )
 
     if not product:
+
         return {
+
             "success": False,
+
             "message": "Product not found."
         }
 
     if quantity <= 0:
 
-        db.session.delete(item)
+        db.session.delete(
+            item
+        )
 
         db.session.commit()
 
         return {
+
             "success": True,
-            "message": "Product removed from your cart."
+
+            "message": (
+                "Product removed "
+                "from your cart."
+            )
         }
 
     if quantity > product.stock:
 
         return {
+
             "success": False,
-            "message": f"Only {product.stock} units are available."
+
+            "message": (
+                f"Only {product.stock} "
+                "units are available."
+            )
         }
 
     item.quantity = quantity
@@ -361,13 +865,28 @@ def update_cart_quantity(
     db.session.commit()
 
     return {
+
         "success": True,
+
         "message": "Cart updated.",
+
         "quantity": item.quantity,
-        "subtotal": product.price * item.quantity
+
+        "subtotal": (
+            product.price
+            * item.quantity
+        )
     }
 
-def create_order(user_id):
+
+# ============================================================
+# CREATE ORDER
+# ============================================================
+
+def create_order(
+    user_id,
+    payment_id=None
+):
 
     items = CartItem.query.filter_by(
         user_id=user_id
@@ -376,13 +895,17 @@ def create_order(user_id):
     if not items:
 
         return {
+
             "success": False,
-            "message": "Your cart is empty."
+
+            "message": (
+                "Your cart is empty."
+            )
         }
 
-    # -----------------------------
+    # --------------------------------------------------------
     # Validate stock
-    # -----------------------------
+    # --------------------------------------------------------
 
     for item in items:
 
@@ -393,9 +916,12 @@ def create_order(user_id):
         if not product:
 
             return {
+
                 "success": False,
+
                 "message": (
-                    f"Product ID {item.product_id} "
+                    f"Product ID "
+                    f"{item.product_id} "
                     "is no longer available."
                 )
             }
@@ -403,29 +929,32 @@ def create_order(user_id):
         if item.quantity > product.stock:
 
             return {
+
                 "success": False,
+
                 "message": (
-                    f"Only {product.stock} units of "
-                    f"{product.name} are available."
+                    f"Only {product.stock} "
+                    f"units of {product.name} "
+                    "are available."
                 )
             }
 
-    # -----------------------------
+    # --------------------------------------------------------
     # Calculate total
-    # -----------------------------
+    # --------------------------------------------------------
 
     total = 0
 
     for item in items:
 
         total += (
-            item.product.price *
-            item.quantity
+            item.product.price
+            * item.quantity
         )
 
-    # -----------------------------
+    # --------------------------------------------------------
     # Create order
-    # -----------------------------
+    # --------------------------------------------------------
 
     order = Order(
 
@@ -433,16 +962,20 @@ def create_order(user_id):
 
         total_amount=total,
 
-        status="placed"
+        status="placed",
+
+        payment_id=payment_id
     )
 
-    db.session.add(order)
+    db.session.add(
+        order
+    )
 
     db.session.flush()
 
-    # -----------------------------
+    # --------------------------------------------------------
     # Create order items
-    # -----------------------------
+    # --------------------------------------------------------
 
     for item in items:
 
@@ -451,8 +984,8 @@ def create_order(user_id):
         )
 
         subtotal = (
-            product.price *
-            item.quantity
+            product.price
+            * item.quantity
         )
 
         order_item = OrderItem(
@@ -477,13 +1010,15 @@ def create_order(user_id):
         # Reduce inventory
         product.stock -= item.quantity
 
-    # -----------------------------
+    # --------------------------------------------------------
     # Clear cart
-    # -----------------------------
+    # --------------------------------------------------------
 
     for item in items:
 
-        db.session.delete(item)
+        db.session.delete(
+            item
+        )
 
     db.session.commit()
 
@@ -503,127 +1038,95 @@ def create_order(user_id):
         "status": order.status
     }
 
-def get_cross_sell_recommendations(product_id):
+
+# ============================================================
+# CROSS-SELL RECOMMENDATIONS
+# ============================================================
+
+def get_cross_sell_recommendations(
+    product_id
+):
     """
-    Find relevant complementary products for a purchased/viewed product.
+    Return relevant complementary products.
+
+    The recommendation is intentionally product-specific
+    so unrelated products are not suggested.
     """
 
-    product = Product.query.get(product_id)
-
-    if not product:
-        return []
-
-    # Complementary product relationships
-    complementary_tags = {
-        "running": ["socks", "bottle", "hydration"],
-        "shoes": ["socks", "bottle", "hydration"],
-        "gym": ["gloves", "bottle", "workout"],
-        "gloves": ["shoes", "bottle", "workout"],
-        "fitness": ["bottle", "gloves", "workout"],
-    }
-
-    product_text = (
-        f"{product.name} "
-        f"{product.category} "
-        f"{product.tags or ''}"
-    ).lower()
-
-    desired_tags = set()
-
-    for key, tags in complementary_tags.items():
-        if key in product_text:
-            desired_tags.update(tags)
-
-    if not desired_tags:
-        return []
-
-    candidates = Product.query.filter(
-        Product.id != product.id,
-        Product.stock > 0
-    ).all()
-
-    recommendations = []
-
-    for candidate in candidates:
-
-        candidate_text = (
-            f"{candidate.name} "
-            f"{candidate.category} "
-            f"{candidate.tags or ''}"
-        ).lower()
-
-        score = 0
-
-        for tag in desired_tags:
-            if tag in candidate_text:
-                score += 1
-
-        if score > 0:
-            recommendations.append({
-                "product": candidate,
-                "score": score
-            })
-
-    recommendations.sort(
-        key=lambda item: item["score"],
-        reverse=True
+    product = Product.query.get(
+        product_id
     )
 
-    return [
-        {
-            "id": item["product"].id,
-            "name": item["product"].name,
-            "description": item["product"].description,
-            "category": item["product"].category,
-            "price": item["product"].price,
-            "stock": item["product"].stock,
-            "tags": item["product"].tags
-        }
-        for item in recommendations[:2]
-    ]
-
-def get_cross_sell_recommendations(product_id):
-    """
-    Return relevant complementary products
-    for a primary product.
-    """
-
-    product = Product.query.get(product_id)
-
     if not product:
         return []
 
-    # Product-specific cross-sell rules
+    # --------------------------------------------------------
+    # Product-specific complementary products
+    #
+    # Product IDs based on your current catalog:
+    #
+    # 1 = Stride X1 Running Shoes
+    # 2 = Performance Running Socks
+    # 3 = AeroFit Running T-Shirt
+    # 4 = FitTrack Smart Watch
+    # 5 = HydroMax Sports Bottle
+    # 6 = PowerGrip Gym Gloves
+    # --------------------------------------------------------
+
     cross_sell_map = {
-        1: [2],  # Running shoes -> Running socks
-        2: [1],  # Running socks -> Running shoes
-        3: [1],  # Running T-shirt -> Running shoes
-        5: [1],  # Sports bottle -> Running shoes
-        6: [1],  # Gym gloves -> Running shoes
+
+        # Running shoes → running socks
+        1: [2],
+
+        # Running socks → running shoes
+        2: [1],
+
+        # Running T-Shirt → running shoes
+        3: [1],
+
+        # Sports bottle → running shoes
+        5: [1]
     }
 
-    recommended_ids = cross_sell_map.get(
-        product_id,
-        []
+    recommended_ids = (
+        cross_sell_map.get(
+            product_id,
+            []
+        )
     )
 
     if not recommended_ids:
         return []
 
     products = Product.query.filter(
-        Product.id.in_(recommended_ids),
+
+        Product.id.in_(
+            recommended_ids
+        ),
+
         Product.stock > 0
+
     ).all()
 
     return [
+
         {
-            "id": item.id,
-            "name": item.name,
-            "description": item.description,
-            "category": item.category,
-            "price": item.price,
-            "stock": item.stock,
-            "tags": item.tags
+
+            "id": product.id,
+
+            "name": product.name,
+
+            "description": product.description,
+
+            "category": product.category,
+
+            "price": product.price,
+
+            "stock": product.stock,
+
+            "tags": product.tags
+
         }
-        for item in products
+
+        for product in products
     ]

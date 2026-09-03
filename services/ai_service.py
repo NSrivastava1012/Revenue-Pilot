@@ -1,10 +1,15 @@
 import os
 import re
+import json
 import requests
-from flask import session
 
+from flask import session
 from models.product import Product
 
+
+# ============================================================
+# OLLAMA CONFIGURATION
+# ============================================================
 
 OLLAMA_URL = os.getenv(
     "OLLAMA_URL",
@@ -17,7 +22,10 @@ OLLAMA_MODEL = os.getenv(
 )
 
 
-# Words that don't help us search the catalog
+# ============================================================
+# STOP WORDS
+# ============================================================
+
 STOP_WORDS = {
     "i",
     "need",
@@ -28,243 +36,852 @@ STOP_WORDS = {
     "an",
     "the",
     "some",
-    "something",
-    "to",
-    "buy",
-    "get",
     "please",
     "show",
     "me",
-    "can",
-    "you",
     "find",
+    "search",
+    "get",
+    "give",
     "under",
     "below",
     "less",
     "than",
     "within",
-    "upto",
-    "up",
-    "rs",
+    "around",
+    "price",
+    "priced",
+    "cost",
     "rupees",
-    "₹"
+    "rs",
+    "inr",
+    "₹",
+    "add",
+    "buy",
+    "purchase",
+    "product",
+    "products",
+    "item",
+    "items",
+    "to",
+    "cart",
 }
 
 
-def extract_max_price(query):
+# ============================================================
+# PRICE EXTRACTION
+# ============================================================
 
-    query = query.lower()
+def extract_max_price(text):
+    """
+    Extract maximum price from messages such as:
+
+    running shoes under ₹4000
+    shoes below 3000
+    products less than Rs 2500
+    under INR 5000
+    """
+
+    if not text:
+        return None
 
     patterns = [
-        r"under\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"below\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"less\s+than\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"within\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"upto\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"up\s+to\s*[₹rs.]*\s*(\d+(?:,\d+)*)",
-        r"[₹]\s*(\d+(?:,\d+)*)",
+        r"(?:under|below|less than|within|upto|up to|max(?:imum)?)\s*"
+        r"(?:₹|rs\.?|inr)?\s*([\d,]+)",
+
+        r"(?:₹|rs\.?|inr)\s*([\d,]+)\s*"
+        r"(?:or less|maximum|max)?",
+
+        r"\b([\d,]+)\s*(?:rupees|rs|inr)\b"
     ]
 
     for pattern in patterns:
-
         match = re.search(
             pattern,
-            query
+            text.lower(),
+            re.IGNORECASE
         )
 
         if match:
-
-            price = match.group(1)
-
-            price = price.replace(",", "")
-
-            return int(price)
+            try:
+                return float(
+                    match.group(1).replace(",", "")
+                )
+            except ValueError:
+                pass
 
     return None
 
 
-def search_products(query):
+# ============================================================
+# QUANTITY EXTRACTION
+# ============================================================
 
-    query = query.lower()
+def extract_quantity(text):
+    """
+    Extract quantity from messages.
 
-    max_price = extract_max_price(query)
+    Examples:
+        Add 2 shoes -> 2
+        I need 3 bottles -> 3
+        Buy two shirts -> 2
+    """
 
-    print("Maximum price:", max_price)
+    if not text:
+        return 1
 
-    words = re.findall(
-        r"[a-zA-Z]+",
-        query
+    match = re.search(
+        r"\b(\d+)\b",
+        text
     )
 
-    keywords = [
-        word
-        for word in words
-        if word not in STOP_WORDS
-    ]
+    if match:
+        try:
+            quantity = int(match.group(1))
 
-    keywords = [
-        word
-        for word in keywords
-        if word not in {
-            "budget",
-            "price",
-            "cost",
-            "rupees"
+            if quantity > 0:
+                return quantity
+
+        except ValueError:
+            pass
+
+    word_numbers = {
+        "one": 1,
+        "two": 2,
+        "three": 3,
+        "four": 4,
+        "five": 5,
+        "six": 6,
+        "seven": 7,
+        "eight": 8,
+        "nine": 9,
+        "ten": 10,
+    }
+
+    lower_text = text.lower()
+
+    for word, number in word_numbers.items():
+        if re.search(rf"\b{word}\b", lower_text):
+            return number
+
+    return 1
+
+
+# ============================================================
+# PRODUCT SEARCH HELPERS
+# ============================================================
+
+def normalize_text(text):
+    if not text:
+        return ""
+
+    text = text.lower()
+
+    text = re.sub(
+        r"[₹$€£]",
+        " ",
+        text
+    )
+
+    text = re.sub(
+        r"[^a-z0-9\s]",
+        " ",
+        text
+    )
+
+    return re.sub(
+        r"\s+",
+        " ",
+        text
+    ).strip()
+
+
+def get_meaningful_words(text):
+    """
+    Removes conversational words and price-related words
+    before matching products.
+    """
+
+    normalized = normalize_text(text)
+
+    words = normalized.split()
+
+    meaningful = []
+
+    for word in words:
+
+        if word in STOP_WORDS:
+            continue
+
+        if word.isdigit():
+            continue
+
+        meaningful.append(word)
+
+    return meaningful
+
+
+def product_matches_query(product, query):
+    """
+    Check whether a product is relevant to a query.
+    """
+
+    words = get_meaningful_words(query)
+
+    if not words:
+        return True
+
+    product_text = " ".join([
+        str(product.name or ""),
+        str(product.description or ""),
+        str(product.category or ""),
+        str(product.tags or "")
+    ])
+
+    product_text = normalize_text(product_text)
+
+    matched = 0
+
+    for word in words:
+
+        if word in product_text:
+            matched += 1
+            continue
+
+        # Basic synonyms
+        synonyms = {
+            "shoe": ["shoes", "footwear"],
+            "shoes": ["shoe", "footwear"],
+            "shirt": ["shirts", "tshirt", "tshirts"],
+            "shirts": ["shirt", "tshirt", "tshirts"],
+            "tshirt": ["shirt", "shirts"],
+            "glove": ["gloves"],
+            "gloves": ["glove"],
+            "sock": ["socks"],
+            "socks": ["sock"],
+            "bottle": ["bottles", "water"],
+            "watch": ["smartwatch"],
+            "smartwatch": ["watch"],
+            "fitness": ["gym", "training"],
+            "gym": ["fitness", "training"],
+            "running": ["run"],
         }
-    ]
 
-    print("Search keywords:", keywords)
+        found = False
 
-    products = Product.query.all()
+        for synonym in synonyms.get(word, []):
+            if synonym in product_text:
+                found = True
+                break
 
-    matches = []
+        if found:
+            matched += 1
+
+    # At least one meaningful term must match
+    return matched > 0
+
+
+def search_products(query, max_price=None):
+    """
+    Search products directly from database.
+
+    This function is independent of services.tools.search_catalog
+    and acts as a reliable fallback.
+    """
+
+    products = Product.query.filter(
+        Product.stock > 0
+    ).all()
+
+    if max_price is not None:
+        products = [
+            p for p in products
+            if float(p.price) <= float(max_price)
+        ]
+
+    scored_products = []
+
+    query_words = get_meaningful_words(query)
 
     for product in products:
 
-        if product.stock <= 0:
-            continue
-
-        if (
-            max_price is not None
-            and product.price > max_price
-        ):
-            continue
-
-        name = product.name.lower()
-        category = product.category.lower()
-        tags = (product.tags or "").lower()
+        product_text = normalize_text(
+            " ".join([
+                str(product.name or ""),
+                str(product.description or ""),
+                str(product.category or ""),
+                str(product.tags or "")
+            ])
+        )
 
         score = 0
-        matched_keywords = []
 
-        for keyword in keywords:
+        for word in query_words:
 
-            if keyword in name:
+            if word in normalize_text(product.name or ""):
+                score += 5
 
-                score += 3
-                matched_keywords.append(keyword)
-
-            elif keyword in tags:
-
+            elif word in product_text:
                 score += 2
-                matched_keywords.append(keyword)
 
-            elif keyword in category:
+        if score > 0:
+            scored_products.append(
+                (score, product)
+            )
 
-                score += 2
-                matched_keywords.append(keyword)
-
-        if len(set(matched_keywords)) >= 2:
-
-            matches.append({
-                "product": product,
-                "score": score
-            })
-
-    matches.sort(
-        key=lambda item: item["score"],
+    scored_products.sort(
+        key=lambda x: x[0],
         reverse=True
     )
 
     return [
-        item["product"]
-        for item in matches
+        product
+        for _, product in scored_products
     ]
 
 
-def get_catalog_text(products):
+# ============================================================
+# CATALOG TEXT
+# ============================================================
+
+def get_catalog_text():
+    products = Product.query.filter(
+        Product.stock > 0
+    ).all()
 
     if not products:
+        return "No products are currently available."
 
-        return (
-            "No matching products were found "
-            "in the merchant catalog."
-        )
-
-    catalog = []
+    lines = []
 
     for product in products:
 
-        catalog.append(
-            f"""
-Product ID: {product.id}
-Name: {product.name}
-Description: {product.description}
-Category: {product.category}
-Price: ₹{product.price}
-Stock: {product.stock}
-Tags: {product.tags}
-"""
+        lines.append(
+            f"ID: {product.id} | "
+            f"Name: {product.name} | "
+            f"Category: {product.category} | "
+            f"Price: ₹{product.price} | "
+            f"Stock: {product.stock} | "
+            f"Description: {product.description} | "
+            f"Tags: {product.tags}"
         )
 
-    return "\n".join(catalog)
+    return "\n".join(lines)
 
 
-def ask_ollama(user_message, catalog):
+# ============================================================
+# OLLAMA
+# ============================================================
 
-    prompt = f"""
-You are RevenuePilot, an AI shopping assistant.
+def ask_ollama(prompt):
+    """
+    Send prompt to local Ollama instance.
+    """
 
-You help customers choose products from the
-merchant's catalog.
+    try:
 
-IMPORTANT RULES:
+        response = requests.post(
+            f"{OLLAMA_URL}/api/generate",
+            json={
+                "model": OLLAMA_MODEL,
+                "prompt": prompt,
+                "stream": False,
+                "options": {
+                    "temperature": 0.2
+                }
+            },
+            timeout=120
+        )
 
-1. ONLY recommend products present in the catalog.
-2. NEVER invent a product.
-3. NEVER invent a price.
-4. NEVER invent specifications.
-5. NEVER recommend an out-of-stock product.
-6. Only recommend a product when it directly matches
-   the customer's requested product type or need.
-7. Do NOT stretch a weak keyword match into a recommendation.
-8. If the customer asks for a type of product that is
-   not available, clearly say that the catalog does not
-   currently contain that type.
-9. You may suggest an alternative ONLY when it is genuinely
-   relevant and clearly label it as an alternative.
-10. Always mention the actual product name and price.
-11. Do not process payments.
-12. Do not claim a purchase has been completed.
+        response.raise_for_status()
 
-MERCHANT CATALOG:
+        data = response.json()
 
-{catalog}
+        return data.get(
+            "response",
+            ""
+        ).strip()
 
-CUSTOMER REQUEST:
+    except Exception as e:
 
-{user_message}
+        print(
+            "Ollama error:",
+            str(e)
+        )
 
-Answer the customer naturally.
-"""
+        return ""
 
-    response = requests.post(
 
-        f"{OLLAMA_URL}/api/generate",
+# ============================================================
+# PRODUCT LOOKUP
+# ============================================================
 
-        json={
-            "model": OLLAMA_MODEL,
-            "prompt": prompt,
-            "stream": False
-        },
+def get_product_by_id(product_id):
 
-        timeout=120
+    try:
+        product_id = int(product_id)
+    except (TypeError, ValueError):
+        return None
+
+    return Product.query.get(
+        product_id
     )
 
-    response.raise_for_status()
 
-    data = response.json()
+def find_requested_product(user_message):
+    """
+    Try to find an exact product from the user's message.
+    """
 
-    return data["response"]
+    if not user_message:
+        return None
 
+    message = normalize_text(
+        user_message
+    )
+
+    products = Product.query.filter(
+        Product.stock > 0
+    ).all()
+
+    # --------------------------------------------------------
+    # Exact product-name match
+    # --------------------------------------------------------
+
+    for product in products:
+
+        product_name = normalize_text(
+            product.name
+        )
+
+        if product_name in message:
+            return product
+
+    # --------------------------------------------------------
+    # Strong word match
+    # --------------------------------------------------------
+
+    best_product = None
+    best_score = 0
+
+    message_words = set(
+        get_meaningful_words(
+            user_message
+        )
+    )
+
+    for product in products:
+
+        product_words = set(
+            get_meaningful_words(
+                product.name
+            )
+        )
+
+        if not product_words:
+            continue
+
+        common_words = (
+            message_words &
+            product_words
+        )
+
+        score = len(common_words)
+
+        if score > best_score:
+            best_score = score
+            best_product = product
+
+    if best_score >= 1:
+        return best_product
+
+    return None
+
+
+# ============================================================
+# REMEMBER LAST SEARCH RESULTS
+# ============================================================
+
+def remember_search_results(products):
+    """
+    Store the latest search result IDs in the Flask session.
+
+    This enables:
+
+        Add the first one
+        Add the second one
+        Buy the third one
+    """
+
+    try:
+
+        session["last_search_product_ids"] = [
+            product.id
+            for product in products
+        ]
+
+        session.modified = True
+
+    except Exception as e:
+
+        print(
+            "Could not save search results:",
+            str(e)
+        )
+
+
+def get_last_search_product(position):
+    """
+    Get product from the previous search.
+
+    position is 1-based.
+    """
+
+    try:
+
+        product_ids = session.get(
+            "last_search_product_ids",
+            []
+        )
+
+        if not product_ids:
+            return None
+
+        index = position - 1
+
+        if index < 0 or index >= len(product_ids):
+            return None
+
+        product_id = product_ids[index]
+
+        return get_product_by_id(
+            product_id
+        )
+
+    except Exception as e:
+
+        print(
+            "Could not retrieve previous search:",
+            str(e)
+        )
+
+        return None
+
+
+def extract_product_position(text):
+    """
+    Detect:
+
+        first
+        second
+        third
+        1st
+        2nd
+        3rd
+        first one
+        second product
+    """
+
+    if not text:
+        return None
+
+    lower = text.lower()
+
+    patterns = [
+        (r"\bfirst\b", 1),
+        (r"\b1st\b", 1),
+
+        (r"\bsecond\b", 2),
+        (r"\b2nd\b", 2),
+
+        (r"\bthird\b", 3),
+        (r"\b3rd\b", 3),
+
+        (r"\bfourth\b", 4),
+        (r"\b4th\b", 4),
+
+        (r"\bfifth\b", 5),
+        (r"\b5th\b", 5),
+    ]
+
+    for pattern, position in patterns:
+
+        if re.search(pattern, lower):
+            return position
+
+    # Handle "number 2"
+    match = re.search(
+        r"\bnumber\s+([1-9])\b",
+        lower
+    )
+
+    if match:
+        return int(
+            match.group(1)
+        )
+
+    return None
+
+
+# ============================================================
+# INTENT DETECTION
+# ============================================================
+
+def is_view_cart_intent(message):
+
+    message = message.lower()
+
+    patterns = [
+        "view cart",
+        "show cart",
+        "my cart",
+        "what's in my cart",
+        "whats in my cart",
+        "what is in my cart",
+        "cart",
+        "show my items",
+    ]
+
+    return any(
+        phrase in message
+        for phrase in patterns
+    )
+
+
+def is_remove_intent(message):
+
+    message = message.lower()
+
+    patterns = [
+        "remove",
+        "delete from cart",
+        "remove from cart",
+        "take out of cart",
+    ]
+
+    return any(
+        phrase in message
+        for phrase in patterns
+    )
+
+
+def is_add_intent(message):
+
+    message = message.lower()
+
+    patterns = [
+        "add",
+        "buy",
+        "purchase",
+        "get",
+        "put in cart",
+    ]
+
+    return any(
+        phrase in message
+        for phrase in patterns
+    )
+
+
+def is_search_intent(message):
+
+    message = message.lower()
+
+    patterns = [
+        "find",
+        "search",
+        "looking for",
+        "show me",
+        "i need",
+        "i want",
+        "recommend",
+        "recommendation",
+    ]
+
+    return any(
+        phrase in message
+        for phrase in patterns
+    )
+
+
+def is_cross_sell_confirmation(message):
+
+    message = message.lower().strip()
+
+    confirmations = [
+        "yes",
+        "yeah",
+        "yep",
+        "sure",
+        "okay",
+        "ok",
+        "go ahead",
+        "add it",
+        "add them",
+        "please add it",
+        "please add them",
+    ]
+
+    return message in confirmations
+
+
+# ============================================================
+# CURRENCY CLEANUP
+# ============================================================
+
+def normalize_currency(response):
+    """
+    Prevent the AI from returning USD-style prices.
+
+    Converts examples like:
+
+        $799
+        USD 799
+        799 dollars
+
+    into:
+
+        ₹799
+    """
+
+    if not response:
+        return response
+
+    # $799
+    response = re.sub(
+        r"\$\s*([\d,]+(?:\.\d+)?)",
+        r"₹\1",
+        response
+    )
+
+    # USD 799
+    response = re.sub(
+        r"\bUSD\s*([\d,]+(?:\.\d+)?)",
+        r"₹\1",
+        response,
+        flags=re.IGNORECASE
+    )
+
+    # 799 dollars
+    response = re.sub(
+        r"\b([\d,]+(?:\.\d+)?)\s*dollars?\b",
+        r"₹\1",
+        response,
+        flags=re.IGNORECASE
+    )
+
+    return response
+
+
+# ============================================================
+# DETERMINISTIC RESPONSE HELPERS
+# ============================================================
+
+def format_add_response(product, quantity):
+
+    if quantity == 1:
+
+        return (
+            f"✅ {product.name} has been added "
+            f"to your cart successfully!"
+        )
+
+    return (
+        f"✅ {quantity} × {product.name} has been "
+        f"added to your cart successfully!"
+    )
+
+
+def format_remove_response(product):
+
+    return (
+        f"🗑️ {product.name} has been removed "
+        f"from your cart."
+    )
+
+
+def format_search_response(products, max_price=None):
+
+    if not products:
+        if max_price is not None:
+
+            return (
+                f"Sorry, I couldn't find any "
+                f"matching products under ₹{int(max_price):,}."
+            )
+
+        return (
+            "Sorry, I couldn't find any "
+            "matching products in our catalog."
+        )
+
+    lines = []
+
+    if max_price is not None:
+
+        lines.append(
+            f"Here are the products I found under "
+            f"₹{int(max_price):,}:"
+        )
+
+    else:
+
+        lines.append(
+            "Here are the products I found:"
+        )
+
+    for index, product in enumerate(
+        products[:5],
+        start=1
+    ):
+
+        lines.append(
+            f"{index}. **{product.name}** — "
+            f"₹{int(product.price):,}"
+        )
+
+    if len(products) > 1:
+
+        lines.append(
+            "\nYou can say **“add the first one”**, "
+            "**“add the second one”**, etc."
+        )
+
+    return "\n".join(lines)
+
+
+def format_cart_response(cart):
+
+    if not cart.get("items"):
+
+        return (
+            "🛒 Your cart is currently empty."
+        )
+
+    lines = [
+        "🛒 **Your Cart**"
+    ]
+
+    for item in cart["items"]:
+
+        lines.append(
+            f"• {item['quantity']} × "
+            f"{item['name']} — "
+            f"₹{int(item['subtotal']):,}"
+        )
+
+    lines.append(
+        f"\n**Total: ₹{int(cart['total']):,}**"
+    )
+
+    return "\n".join(lines)
+
+
+# ============================================================
+# MAIN AGENT
+# ============================================================
 
 def run_agent(user_message, user_id=1):
-
-    import json
-
-    # -------------------------------------------------
-    # Import tools FIRST
-    # -------------------------------------------------
 
     from services.tools import (
         search_catalog,
@@ -272,725 +889,446 @@ def run_agent(user_message, user_id=1):
         add_to_cart,
         view_cart,
         remove_from_cart,
-        get_cross_sell_recommendations
+        get_cross_sell_recommendations,
     )
 
-    # -------------------------------------------------
-    # RevenuePilot demo uses one fixed customer
-    # -------------------------------------------------
+    message = (
+        user_message or ""
+    ).strip()
 
-    if not user_id:
-        user_id = 1
+    if not message:
 
-    print("========================================")
-    print("RevenuePilot Agent")
-    print("User ID:", user_id)
-    print("User message:", user_message)
-    print("========================================")
+        return {
+            "success": False,
+            "message": "Please enter a message."
+        }
 
-    # -------------------------------------------------
-    # Handle cross-sell confirmation
-    # -------------------------------------------------
+    # --------------------------------------------------------
+    # DEMO USER
+    # --------------------------------------------------------
 
-    confirmation_words = {
-        "yes",
-        "yeah",
-        "yep",
-        "sure",
-        "okay",
-        "ok",
-        "add it",
-        "add that",
-        "do it",
-        "please add it",
-        "please add that",
-        "add"
-    }
+    user_id = user_id or 1
 
-    normalized_message = (
-        user_message
-        .strip()
-        .lower()
+    # --------------------------------------------------------
+    # CROSS-SELL CONFIRMATION
+    # --------------------------------------------------------
+
+    pending_cross_sell = session.get(
+        "pending_cross_sell"
     )
-
-    pending_product_id = session.get(
-        "pending_cross_sell_product_id"
-    )
-
-    print(
-        "Pending cross-sell product:",
-        pending_product_id
-    )
-
-    # -------------------------------------------------
-    # CONFIRM CROSS-SELL
-    # -------------------------------------------------
 
     if (
-        pending_product_id is not None
-        and normalized_message in confirmation_words
+        pending_cross_sell
+        and is_cross_sell_confirmation(message)
     ):
 
-        try:
+        product_id = pending_cross_sell.get(
+            "product_id"
+        )
 
-            pending_product_id = int(
-                pending_product_id
+        product = get_product_by_id(
+            product_id
+        )
+
+        if product:
+
+            result = add_to_cart(
+                user_id,
+                product.id,
+                1
             )
 
-            print("----------------------------------------")
-            print("Adding cross-sell product")
-            print("User ID:", user_id)
-            print(
-                "Product ID:",
-                pending_product_id
-            )
-            print("----------------------------------------")
+            if result.get("success"):
 
-            # Actually add the product
-            add_result = add_to_cart(
-                user_id=user_id,
-                product_id=pending_product_id,
-                quantity=1
-            )
+                session.pop(
+                    "pending_cross_sell",
+                    None
+                )
 
-            print(
-                "Add-to-cart result:",
-                add_result
-            )
-
-            # -----------------------------------------
-            # IMPORTANT:
-            # Verify the cart after adding
-            # -----------------------------------------
-
-            cart_result = view_cart(
-                user_id
-            )
-
-            print(
-                "Cart after cross-sell:",
-                cart_result
-            )
-
-            # -----------------------------------------
-            # Only claim success if DB/cart confirms it
-            # -----------------------------------------
-
-            if (
-                add_result.get("success")
-                and cart_result.get("success")
-            ):
-
-                # Find the added product in cart
-                added_product = None
-
-                for item in cart_result.get(
-                    "items",
-                    []
-                ):
-
-                    if (
-                        item.get("product_id")
-                        == pending_product_id
-                    ):
-
-                        added_product = item
-                        break
-
-                if added_product:
-
-                    # Clear pending recommendation
-                    session.pop(
-                        "pending_cross_sell_product_id",
-                        None
+                return {
+                    "success": True,
+                    "response": format_add_response(
+                        product,
+                        1
                     )
+                }
 
-                    session.modified = True
+        session.pop(
+            "pending_cross_sell",
+            None
+        )
 
-                    print(
-                        "CROSS-SELL SUCCESS:"
-                    )
+    # --------------------------------------------------------
+    # VIEW CART
+    # --------------------------------------------------------
 
-                    print(
-                        "Product:",
-                        added_product.get("name")
-                    )
+    if is_view_cart_intent(message):
 
-                    print(
-                        "Quantity:",
-                        added_product.get("quantity")
-                    )
+        cart = view_cart(
+            user_id
+        )
 
-                    print(
-                        "Cart total:",
-                        cart_result.get("total")
-                    )
+        return {
+            "success": True,
+            "response": format_cart_response(
+                cart
+            )
+        }
+
+    # --------------------------------------------------------
+    # ADD FROM PREVIOUS SEARCH
+    # --------------------------------------------------------
+
+    if is_add_intent(message):
+
+        position = extract_product_position(
+            message
+        )
+
+        if position is not None:
+
+            product = get_last_search_product(
+                position
+            )
+
+            if product:
+
+                quantity = extract_quantity(
+                    message
+                )
+
+                # Avoid treating the position number
+                # as the quantity.
+                if quantity == position:
+                    quantity = 1
+
+                result = add_to_cart(
+                    user_id,
+                    product.id,
+                    quantity
+                )
+
+                if result.get("success"):
 
                     return {
                         "success": True,
-                        "tool": "add_to_cart",
-                        "results": {
-                            "added": add_result,
-                            "cart": cart_result
-                        },
-                        "response": (
-                            f"{added_product['name']} "
-                            f"has been added to your cart."
+                        "response": format_add_response(
+                            product,
+                            quantity
                         )
                     }
 
-            # -----------------------------------------
-            # If verification failed
-            # -----------------------------------------
+                return {
+                    "success": False,
+                    "response": result.get(
+                        "message",
+                        "Unable to add the product."
+                    )
+                }
 
-            print(
-                "WARNING: Add-to-cart could not "
-                "be verified."
+    # --------------------------------------------------------
+    # EXACT PRODUCT ADD
+    # --------------------------------------------------------
+
+    if is_add_intent(message):
+
+        product = find_requested_product(
+            message
+        )
+
+        if product:
+
+            quantity = extract_quantity(
+                message
             )
+
+            result = add_to_cart(
+                user_id,
+                product.id,
+                quantity
+            )
+
+            if result.get("success"):
+
+                return {
+                    "success": True,
+                    "response": format_add_response(
+                        product,
+                        quantity
+                    )
+                }
 
             return {
                 "success": False,
-                "tool": "add_to_cart",
-                "results": {
-                    "add_result": add_result,
-                    "cart_result": cart_result
-                },
-                "response": (
-                    "I couldn't verify that the "
-                    "recommended product was added "
-                    "to your cart."
+                "response": result.get(
+                    "message",
+                    "Unable to add the product."
                 )
             }
+
+    # --------------------------------------------------------
+    # REMOVE PRODUCT
+    # --------------------------------------------------------
+
+    if is_remove_intent(message):
+
+        product = find_requested_product(
+            message
+        )
+
+        if product:
+
+            result = remove_from_cart(
+                user_id,
+                product.id
+            )
+
+            if result.get("success"):
+
+                return {
+                    "success": True,
+                    "response": format_remove_response(
+                        product
+                    )
+                }
+
+            return {
+                "success": False,
+                "response": result.get(
+                    "message",
+                    "Unable to remove the product."
+                )
+            }
+
+    # --------------------------------------------------------
+    # SEARCH
+    # --------------------------------------------------------
+
+    if is_search_intent(message):
+
+        max_price = extract_max_price(
+            message
+        )
+
+        # ----------------------------------------------------
+        # First use backend catalog search
+        # ----------------------------------------------------
+
+        try:
+
+            search_result = search_catalog(
+                keyword=message,
+                max_price=max_price
+            )
 
         except Exception as e:
 
             print(
-                "Cross-sell error:",
+                "Catalog search error:",
                 str(e)
             )
 
-            return {
-                "success": False,
-                "tool": "add_to_cart",
-                "results": {},
-                "response": (
-                    "I couldn't add the recommended "
-                    "product to your cart."
+            search_result = []
+
+        # ----------------------------------------------------
+        # If backend search returns nothing,
+        # use local intelligent fallback.
+        # ----------------------------------------------------
+
+        if not search_result:
+
+            fallback_products = search_products(
+                message,
+                max_price=max_price
+            )
+
+        else:
+
+            fallback_products = [
+                get_product_by_id(
+                    item["id"]
                 )
-            }
-
-    # -------------------------------------------------
-    # 1. Ask Ollama to select a tool
-    # -------------------------------------------------
-
-    router_prompt = f"""
-You are the routing system for RevenuePilot.
-
-Analyze the customer's request and select exactly ONE tool.
-
-Available tools:
-
-1. search_catalog
-Use this when the customer wants to find products.
-
-2. get_product_details
-Use this when the customer asks about a specific product.
-
-3. add_to_cart
-Use this when the customer wants to add a product
-to their shopping cart.
-
-4. view_cart
-Use this when the customer wants to see their cart,
-cart items, quantities, or total.
-
-5. remove_from_cart
-Use this when the customer wants to remove a product
-from their cart.
-
-For add_to_cart return:
-
-tool = add_to_cart
-product_id = number
-quantity = number
-
-For view_cart return:
-
-tool = view_cart
-
-For remove_from_cart return:
-
-tool = remove_from_cart
-product_id = number
-
-Examples:
-
-Customer:
-Add product 1 to my cart
-
-Return:
-
-tool = add_to_cart
-product_id = 1
-quantity = 1
-
-Customer:
-Add 2 of product 1 to my cart
-
-Return:
-
-tool = add_to_cart
-product_id = 1
-quantity = 2
-
-Customer:
-What's in my cart?
-
-Return:
-
-tool = view_cart
-
-Customer:
-Remove product 1 from my cart
-
-Return:
-
-tool = remove_from_cart
-product_id = 1
-
-IMPORTANT:
-
-The keyword should describe the actual product
-the customer wants.
-
-For example:
-
-Customer:
-I need running shoes
-
-keyword:
-running shoes
-
-Customer:
-I need gym gloves
-
-keyword:
-gym gloves
-
-Customer:
-I need something for running
-
-keyword:
-running
-
-Return ONLY valid JSON.
-
-CUSTOMER REQUEST:
-
-{user_message}
-"""
-
-    response = requests.post(
-
-        f"{OLLAMA_URL}/api/generate",
-
-        json={
-            "model": OLLAMA_MODEL,
-            "prompt": router_prompt,
-            "stream": False,
-            "format": "json"
-        },
-
-        timeout=120
-    )
-
-    response.raise_for_status()
-
-    router_result = response.json()["response"]
-
-    print(
-        "Agent decision:",
-        router_result
-    )
-
-    # -------------------------------------------------
-    # 2. Parse JSON
-    # -------------------------------------------------
-
-    try:
-
-        decision = json.loads(
-            router_result
-        )
-
-    except json.JSONDecodeError:
-
-        return {
-            "success": False,
-            "message": (
-                "The AI returned an invalid "
-                "tool decision."
-            )
-        }
-
-    # -------------------------------------------------
-    # Normalize null values
-    # -------------------------------------------------
-
-    if decision.get("category") == "null":
-        decision["category"] = None
-
-    if decision.get("keyword") == "null":
-        decision["keyword"] = None
-
-    if decision.get("max_price") == "null":
-        decision["max_price"] = None
-
-    # -------------------------------------------------
-    # 3. Validate tool
-    # -------------------------------------------------
-
-    tool_name = decision.get(
-        "tool"
-    )
-
-    allowed_tools = {
-        "search_catalog",
-        "get_product_details",
-        "add_to_cart",
-        "view_cart",
-        "remove_from_cart"
-    }
-
-    if tool_name not in allowed_tools:
-
-        return {
-            "success": False,
-            "message": (
-                "The AI selected an invalid tool."
-            )
-        }
-
-    # -------------------------------------------------
-    # 4. Search catalog
-    # -------------------------------------------------
-
-    if tool_name == "search_catalog":
-
-        keyword = decision.get(
-            "keyword"
-        )
-
-        category = decision.get(
-            "category"
-        )
-
-        max_price = decision.get(
-            "max_price"
-        )
-
-        results = search_catalog(
-
-            keyword=keyword,
-
-            category=category,
-
-            max_price=max_price
-        )
-
-        print(
-            "Tool result:",
-            results
-        )
-
-        # -------------------------------------------------
-        # Cross-sell recommendation
-        # -------------------------------------------------
-
-        cross_sell = []
-
-        if results:
-
-            primary_product_id = (
-                results[0]["id"]
+                for item in search_result
+            ]
+
+            fallback_products = [
+                product
+                for product in fallback_products
+                if product is not None
+            ]
+
+        # ----------------------------------------------------
+        # Remember results
+        # ----------------------------------------------------
+
+        if fallback_products:
+
+            remember_search_results(
+                fallback_products
             )
 
-            cross_sell = (
-                get_cross_sell_recommendations(
-                    primary_product_id
+        # ----------------------------------------------------
+        # Return deterministic search result
+        # ----------------------------------------------------
+
+        if fallback_products:
+
+            response = format_search_response(
+                fallback_products,
+                max_price
+            )
+
+            # ------------------------------------------------
+            # Optional cross-sell
+            # ------------------------------------------------
+
+            primary_product = fallback_products[0]
+
+            try:
+
+                recommendations = (
+                    get_cross_sell_recommendations(
+                        primary_product.id
+                    )
                 )
-            )
 
-        if cross_sell:
+            except Exception as e:
 
-            recommendation = cross_sell[0]
-
-            # Save recommended product
-            # for the next "yes"
-            session[
-                "pending_cross_sell_product_id"
-            ] = recommendation["id"]
-
-            session.modified = True
-
-            print(
-                "Saved pending cross-sell:",
-                recommendation["id"]
-            )
-
-            cross_sell_result = {
-                "primary_products": results,
-                "cross_sell": recommendation
-            }
-
-            final_response = (
-                generate_final_response(
-                    user_message,
-                    cross_sell_result
+                print(
+                    "Cross-sell error:",
+                    str(e)
                 )
-            )
+
+                recommendations = []
+
+            if recommendations:
+
+                recommendation = (
+                    recommendations[0]
+                )
+
+                # Only recommend if it is not
+                # already part of the search results.
+                existing_ids = {
+                    product.id
+                    for product in fallback_products
+                }
+
+                if recommendation["id"] not in existing_ids:
+
+                    response += (
+                        f"\n\n💡 You might also like "
+                        f"**{recommendation['name']}** "
+                        f"for ₹{int(recommendation['price']):,}."
+                    )
+
+                    response += (
+                        "\nWould you like me to add it "
+                        "to your cart?"
+                    )
+
+                    session[
+                        "pending_cross_sell"
+                    ] = {
+                        "product_id": recommendation["id"]
+                    }
 
             return {
                 "success": True,
-                "tool": "search_catalog",
-                "results": cross_sell_result,
-                "response": final_response
+                "response": response
             }
 
-        # -------------------------------------------------
-        # No cross-sell available
-        # -------------------------------------------------
-
-        final_response = (
-            generate_final_response(
-                user_message,
-                results
-            )
-        )
+        # ----------------------------------------------------
+        # No products
+        # ----------------------------------------------------
 
         return {
             "success": True,
-            "tool": "search_catalog",
-            "results": results,
-            "response": final_response
-        }
-
-    # -------------------------------------------------
-    # 5. Product details
-    # -------------------------------------------------
-
-    if tool_name == "get_product_details":
-
-        product_id = decision.get(
-            "product_id"
-        )
-
-        result = get_product_details(
-            product_id
-        )
-
-        print(
-            "Tool result:",
-            result
-        )
-
-        final_response = (
-            generate_final_response(
-                user_message,
-                result
+            "response": format_search_response(
+                [],
+                max_price
             )
-        )
-
-        return {
-            "success": True,
-            "tool": "get_product_details",
-            "results": result,
-            "response": final_response
         }
 
-    # -------------------------------------------------
-    # 6. Add to cart
-    # -------------------------------------------------
+    # --------------------------------------------------------
+    # PRODUCT DETAILS
+    # --------------------------------------------------------
 
-    if tool_name == "add_to_cart":
+    product = find_requested_product(
+        message
+    )
 
-        product_id = decision.get(
-            "product_id"
+    if product:
+
+        details = get_product_details(
+            product.id
         )
 
-        quantity = decision.get(
-            "quantity",
-            1
-        )
+        if details:
 
-        result = add_to_cart(
+            return {
+                "success": True,
+                "response": (
+                    f"**{product.name}**\n\n"
+                    f"Category: {product.category}\n"
+                    f"Price: ₹{int(product.price):,}\n"
+                    f"Stock available: {product.stock}\n\n"
+                    f"{product.description}"
+                )
+            }
 
-            user_id=user_id,
+    # --------------------------------------------------------
+    # OLLAMA FALLBACK
+    # --------------------------------------------------------
 
-            product_id=product_id,
-
-            quantity=quantity
-        )
-
-        print(
-            "Tool result:",
-            result
-        )
-
-        # Verify successful cart update
-        cart_result = view_cart(
-            user_id
-        )
-
-        print(
-            "Cart after add:",
-            cart_result
-        )
-
-        final_response = (
-            generate_final_response(
-                user_message,
-                result
-            )
-        )
-
-        return {
-            "success": result.get(
-                "success",
-                False
-            ),
-            "tool": "add_to_cart",
-            "results": {
-                "add_result": result,
-                "cart": cart_result
-            },
-            "response": final_response
-        }
-
-    # -------------------------------------------------
-    # 7. View cart
-    # -------------------------------------------------
-
-    if tool_name == "view_cart":
-
-        result = view_cart(
-            user_id
-        )
-
-        print(
-            "Tool result:",
-            result
-        )
-
-        final_response = (
-            generate_final_response(
-                user_message,
-                result
-            )
-        )
-
-        return {
-            "success": True,
-            "tool": "view_cart",
-            "results": result,
-            "response": final_response
-        }
-
-    # -------------------------------------------------
-    # 8. Remove from cart
-    # -------------------------------------------------
-
-    if tool_name == "remove_from_cart":
-
-        product_id = decision.get(
-            "product_id"
-        )
-
-        result = remove_from_cart(
-
-            user_id=user_id,
-
-            product_id=product_id
-        )
-
-        print(
-            "Tool result:",
-            result
-        )
-
-        final_response = (
-            generate_final_response(
-                user_message,
-                result
-            )
-        )
-
-        return {
-            "success": True,
-            "tool": "remove_from_cart",
-            "results": result,
-            "response": final_response
-        }
-
-
-def generate_final_response(
-    user_message,
-    tool_result
-):
+    catalog = get_catalog_text()
 
     prompt = f"""
 You are RevenuePilot, an AI shopping assistant.
 
-Answer the customer's request using ONLY the
-information contained in the tool result.
+You help customers shop from the following catalog.
 
-STRICT RULES:
+CATALOG:
+{catalog}
 
-1. Never invent products.
-2. Never invent prices.
-3. Never invent stock.
-4. Never invent specifications.
-5. If no products were found, say so clearly.
-6. Keep the response concise and natural.
-7. If products were found, mention their names and prices.
-8. Respect the customer's budget.
-9. Do not claim that an order was placed.
-10. Do not claim that payment was completed.
-11. If the tool result contains "cross_sell", recommend
-    that product as an optional complementary product.
-12. Clearly distinguish the customer's requested product
-    from the optional cross-sell recommendation.
-13. Ask whether the customer wants the recommended
-    complementary product added to their cart.
-14. Never claim that the cross-sell product was added
-    unless the tool result confirms it.
-15. If the tool result confirms that a product was added,
-    clearly tell the customer that it was added.
+CUSTOMER MESSAGE:
+{message}
 
-CUSTOMER REQUEST:
+RULES:
 
-{user_message}
-
-TOOL RESULT:
-
-{tool_result}
-
-Give the customer a helpful final response.
+1. Only recommend products that exist in the catalog.
+2. Never invent products.
+3. Always use Indian Rupees (₹).
+4. Never use $, USD, dollars, or other currencies.
+5. Use the exact product name from the catalog.
+6. Use the exact catalog price.
+7. Be concise and helpful.
+8. If the customer asks to add something to the cart,
+   do not claim it was added unless the backend confirms it.
+9. If the customer is asking for a product recommendation,
+   recommend only relevant catalog products.
+10. Do not invent stock quantities.
+11. Do not invent discounts.
+12. Do not claim payment has been completed.
 """
 
-    response = requests.post(
-
-        f"{OLLAMA_URL}/api/generate",
-
-        json={
-            "model": OLLAMA_MODEL,
-            "prompt": prompt,
-            "stream": False
-        },
-
-        timeout=120
+    response = ask_ollama(
+        prompt
     )
 
-    response.raise_for_status()
+    if not response:
 
-    return response.json()["response"]
+        response = (
+            "I can help you search products, "
+            "add items to your cart, view your cart, "
+            "and complete your purchase."
+        )
+
+    response = normalize_currency(
+        response
+    )
+
+    return {
+        "success": True,
+        "response": response
+    }

@@ -10,6 +10,9 @@
 
     <title>Checkout | RevenuePilot</title>
 
+    <!-- Razorpay Checkout -->
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
     <style>
 
         * {
@@ -18,78 +21,424 @@
 
         body {
             margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f7f7fb;
-            color: #171717;
+            font-family: Arial, Helvetica, sans-serif;
+            background:
+                radial-gradient(
+                    circle at 10% 0%,
+                    rgba(99, 91, 255, 0.08),
+                    transparent 30%
+                ),
+                #f7f7fb;
+            color: #111318;
         }
+
+        /* =========================
+           PAGE
+        ========================== */
 
         .container {
-            max-width: 900px;
-            margin: 50px auto;
-            padding: 20px;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 52px 28px 70px;
         }
 
-        .card {
-            background: white;
-            padding: 25px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        /* =========================
+           HEADER
+        ========================== */
+
+        .page-header {
+            margin-bottom: 32px;
+        }
+
+        .eyebrow {
+            color: #635bff;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            margin-bottom: 9px;
         }
 
         h1 {
-            margin-bottom: 30px;
+            margin: 0;
+            font-size: 42px;
+            line-height: 1.05;
+            letter-spacing: -1.5px;
         }
+
+        .subtitle {
+            margin: 10px 0 0;
+            color: #777982;
+            font-size: 15px;
+        }
+
+        /* =========================
+           CHECKOUT LAYOUT
+        ========================== */
+
+        .checkout-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 350px;
+            gap: 24px;
+            align-items: start;
+        }
+
+        /* =========================
+           ORDER CARD
+        ========================== */
+
+        .card {
+            background: rgba(255, 255, 255, 0.96);
+            border: 1px solid #e9e9ef;
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: 0 10px 32px rgba(20, 20, 40, 0.055);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .card-header h2 {
+            margin: 0;
+            font-size: 21px;
+            letter-spacing: -0.4px;
+        }
+
+        .secure-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 11px;
+            border-radius: 999px;
+            background: #f1f0ff;
+            color: #635bff;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        /* =========================
+           ITEMS
+        ========================== */
 
         .item {
             display: flex;
             justify-content: space-between;
-            padding: 15px 0;
-            border-bottom: 1px solid #eee;
+            align-items: center;
+            gap: 20px;
+            padding: 20px 0;
+            border-bottom: 1px solid #ededf1;
         }
 
-        .item:last-child {
+        .item:first-of-type {
+            padding-top: 5px;
+        }
+
+        .item:last-of-type {
             border-bottom: none;
+            padding-bottom: 8px;
+        }
+
+        .item-left {
+            min-width: 0;
         }
 
         .name {
-            font-weight: bold;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: -0.2px;
+            margin-bottom: 7px;
         }
 
         .details {
-            color: #666;
-            margin-top: 5px;
+            color: #777982;
+            font-size: 13px;
+        }
+
+        .item-price {
+            flex-shrink: 0;
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        /* =========================
+           SUMMARY
+        ========================== */
+
+        .summary-card {
+            background: white;
+            border: 1px solid #e9e9ef;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 12px 35px rgba(20, 20, 40, 0.07);
+            position: sticky;
+            top: 25px;
+        }
+
+        .summary-title {
+            font-size: 18px;
+            font-weight: 850;
+            margin-bottom: 22px;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #70727b;
+            font-size: 14px;
+            margin-bottom: 14px;
+        }
+
+        .summary-row strong {
+            color: #18191e;
+        }
+
+        .summary-divider {
+            height: 1px;
+            background: #ededf1;
+            margin: 21px 0;
         }
 
         .total-row {
             display: flex;
             justify-content: space-between;
-            font-size: 22px;
-            font-weight: bold;
-            margin-top: 20px;
+            align-items: flex-end;
+            margin-bottom: 22px;
         }
+
+        .total-label {
+            font-size: 14px;
+            color: #73757d;
+        }
+
+        .total-price {
+            font-size: 29px;
+            font-weight: 900;
+            letter-spacing: -1px;
+        }
+
+        /* =========================
+           PAYMENT BUTTON
+        ========================== */
 
         .place-order {
             width: 100%;
-            margin-top: 25px;
-            padding: 15px;
+            min-height: 57px;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            padding: 0 17px 0 20px;
+
             background: #635bff;
             color: white;
+
             border: none;
-            border-radius: 8px;
-            font-size: 17px;
+            border-radius: 13px;
+
+            font-size: 14px;
+            font-weight: 800;
+
             cursor: pointer;
+
+            box-shadow:
+                0 10px 25px rgba(99, 91, 255, 0.25);
+
+            transition:
+                background 0.2s ease,
+                transform 0.2s ease,
+                box-shadow 0.2s ease;
         }
 
         .place-order:hover {
-            opacity: 0.9;
+            background: #554cff;
+            transform: translateY(-2px);
+            box-shadow:
+                0 14px 30px rgba(99, 91, 255, 0.32);
         }
 
+        .place-order:active {
+            transform: translateY(0);
+        }
+
+        .place-order:disabled {
+            background: #a9a7d9;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .payment-arrow {
+            width: 35px;
+            height: 35px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 9px;
+
+            font-size: 18px;
+
+            transition: transform 0.2s ease;
+        }
+
+        .place-order:hover .payment-arrow {
+            transform: translateX(3px);
+        }
+
+        /* =========================
+           SECURITY
+        ========================== */
+
+        .payment-security {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+
+            margin-top: 17px;
+
+            color: #888a92;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        .security-icon {
+            font-size: 13px;
+        }
+
+        /* =========================
+           PAYMENT METHODS
+        ========================== */
+
+        .payment-methods {
+            margin-top: 22px;
+            padding-top: 20px;
+            border-top: 1px solid #ededf1;
+        }
+
+        .payment-methods-title {
+            color: #888a92;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 11px;
+        }
+
+        .method-list {
+            display: flex;
+            gap: 7px;
+            flex-wrap: wrap;
+        }
+
+        .method {
+            padding: 7px 9px;
+            background: #f7f7fa;
+            border: 1px solid #e9e9ef;
+            border-radius: 7px;
+            color: #60626b;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        /* =========================
+           BACK
+        ========================== */
+
         .back {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+
+            margin-top: 24px;
+
             color: #635bff;
             text-decoration: none;
-            margin-top: 15px;
+
+            font-size: 14px;
+            font-weight: 700;
+
+            transition: gap 0.2s ease;
+        }
+
+        .back:hover {
+            gap: 11px;
+        }
+
+        /* =========================
+           MOBILE
+        ========================== */
+
+        @media (max-width: 800px) {
+
+            .container {
+                padding: 35px 18px 55px;
+            }
+
+            h1 {
+                font-size: 35px;
+            }
+
+            .checkout-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-card {
+                position: static;
+            }
+
+        }
+
+        @media (max-width: 520px) {
+
+            .container {
+                padding: 28px 15px 45px;
+            }
+
+            h1 {
+                font-size: 31px;
+            }
+
+            .card,
+            .summary-card {
+                padding: 20px;
+                border-radius: 17px;
+            }
+
+            .card-header {
+                align-items: flex-start;
+                gap: 12px;
+            }
+
+            .secure-badge {
+                font-size: 10px;
+                padding: 7px 9px;
+            }
+
+            .item {
+                align-items: flex-start;
+            }
+
+            .name {
+                font-size: 15px;
+            }
+
+            .item-price {
+                font-size: 15px;
+            }
+
+            .total-price {
+                font-size: 26px;
+            }
+
         }
 
     </style>
@@ -100,61 +449,182 @@
 
 <div class="container">
 
-    <h1>Checkout</h1>
+    <!-- HEADER -->
 
-    <div class="card">
+    <div class="page-header">
 
-        <h2>Order Summary</h2>
-
-        {% for item in items %}
-
-        <div class="item">
-
-            <div>
-
-                <div class="name">
-                    {{ item.name }}
-                </div>
-
-                <div class="details">
-
-                    ₹{{ item.price }}
-                    ×
-                    {{ item.quantity }}
-
-                </div>
-
-            </div>
-
-            <div>
-
-                ₹{{ item.subtotal }}
-
-            </div>
-
+        <div class="eyebrow">
+            RevenuePilot
         </div>
 
-        {% endfor %}
+        <h1>
+            Checkout
+        </h1>
 
-        <div class="total-row">
-
-            <span>Total</span>
-
-            <span>
-                ₹{{ total }}
-            </span>
-
-        </div>
-
-        <button
-            class="place-order"
-            onclick="placeOrder()">
-
-            Place Order
-
-        </button>
+        <p class="subtitle">
+            Review your order and complete your secure payment.
+        </p>
 
     </div>
+
+
+    <div class="checkout-layout">
+
+        <!-- ORDER DETAILS -->
+
+        <div class="card">
+
+            <div class="card-header">
+
+                <h2>
+                    Order Summary
+                </h2>
+
+                <div class="secure-badge">
+                    🔒 Secure Checkout
+                </div>
+
+            </div>
+
+
+            {% for item in items %}
+
+            <div class="item">
+
+                <div class="item-left">
+
+                    <div class="name">
+                        {{ item.name }}
+                    </div>
+
+                    <div class="details">
+                        ₹{{ item.price }} × {{ item.quantity }}
+                    </div>
+
+                </div>
+
+                <div class="item-price">
+                    ₹{{ item.subtotal }}
+                </div>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+
+        <!-- PAYMENT SUMMARY -->
+
+        <div class="summary-card">
+
+            <div class="summary-title">
+                Payment Summary
+            </div>
+
+
+            <div class="summary-row">
+
+                <span>
+                    Items
+                </span>
+
+                <strong>
+                    {{ items|sum(attribute='quantity') }}
+                </strong>
+
+            </div>
+
+
+            <div class="summary-row">
+
+                <span>
+                    Delivery
+                </span>
+
+                <strong>
+                    Free
+                </strong>
+
+            </div>
+
+
+            <div class="summary-divider"></div>
+
+
+            <div class="total-row">
+
+                <span class="total-label">
+                    Total payable
+                </span>
+
+                <span class="total-price">
+                    ₹{{ total }}
+                </span>
+
+            </div>
+
+
+            <button
+                class="place-order"
+                onclick="startPayment()">
+
+                <span>
+                    Pay ₹{{ total }}
+                </span>
+
+                <span class="payment-arrow">
+                    →
+                </span>
+
+            </button>
+
+
+            <div class="payment-security">
+
+                <span class="security-icon">
+                    🔒
+                </span>
+
+                <span>
+                    Secure payment powered by Razorpay
+                </span>
+
+            </div>
+
+
+            <div class="payment-methods">
+
+                <div class="payment-methods-title">
+                    Available payment methods
+                </div>
+
+                <div class="method-list">
+
+                    <span class="method">
+                        Cards
+                    </span>
+
+                    <span class="method">
+                        UPI
+                    </span>
+
+                    <span class="method">
+                        Net Banking
+                    </span>
+
+                    <span class="method">
+                        Wallets
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
 
     <a href="/cart" class="back">
         ← Back to Cart
@@ -165,55 +635,373 @@
 
 <script>
 
-async function placeOrder() {
+async function startPayment() {
 
     const button =
         document.querySelector(".place-order");
 
     button.disabled = true;
 
-    button.innerText =
-        "Placing Order...";
+    button.innerHTML = `
+        <span>Preparing Payment...</span>
+        <span class="payment-arrow">...</span>
+    `;
 
     try {
 
+        /*
+         * STEP 1
+         * Create Razorpay order on Flask server
+         */
+
         const response = await fetch(
-            "/checkout/place-order",
+            "/payment/create-order",
             {
                 method: "POST"
             }
         );
 
-        const result =
-            await response.json();
+        const responseText =
+            await response.text();
 
-        if (!result.success) {
+        console.log(
+            "Payment API status:",
+            response.status
+        );
 
-            alert(result.message);
+        console.log(
+            "Payment API response:",
+            responseText
+        );
+
+        let result;
+
+        try {
+
+            result =
+                JSON.parse(responseText);
+
+        } catch (parseError) {
+
+            console.error(
+                "Invalid JSON response:",
+                parseError
+            );
+
+            alert(
+                "Server returned an invalid response. " +
+                "Check the Flask terminal."
+            );
 
             button.disabled = false;
 
-            button.innerText =
-                "Place Order";
+            button.innerHTML = `
+                <span>Pay ₹{{ total }}</span>
+                <span class="payment-arrow">→</span>
+            `;
 
             return;
         }
 
-        window.location.href =
-            "/order/" + result.order_id;
 
-    } catch (error) {
+        /*
+         * STEP 2
+         * Check whether Razorpay order
+         * was created successfully
+         */
 
-        console.error(error);
+        if (!result.success) {
 
-        alert(
-            "Unable to place the order."
+            alert(
+                result.message ||
+                "Unable to create payment order."
+            );
+
+            button.disabled = false;
+
+            button.innerHTML = `
+                <span>Pay ₹{{ total }}</span>
+                <span class="payment-arrow">→</span>
+            `;
+
+            return;
+        }
+
+
+        console.log(
+            "Razorpay order created:",
+            result
         );
 
-        button.disabled = false;
 
-        button.innerText =
-            "Place Order";
+        /*
+         * STEP 3
+         * Configure Razorpay Checkout
+         */
+
+        const options = {
+
+            key:
+                result.key_id,
+
+            amount:
+                result.amount,
+
+            currency:
+                result.currency,
+
+            name:
+                "RevenuePilot",
+
+            description:
+                "RevenuePilot Shopping Order",
+
+            order_id:
+                result.order_id,
+
+
+            /*
+             * STEP 4
+             * Razorpay calls this function
+             * after successful payment
+             */
+
+            handler:
+                async function(paymentResponse) {
+
+                    console.log(
+                        "Payment successful:",
+                        paymentResponse
+                    );
+
+                    button.innerHTML = `
+                        <span>Verifying Payment...</span>
+                        <span class="payment-arrow">...</span>
+                    `;
+
+
+                    try {
+
+                        /*
+                         * STEP 5
+                         * Send payment details
+                         * to Flask for verification
+                         */
+
+                        const verifyResponse =
+                            await fetch(
+                                "/payment/verify",
+                                {
+                                    method: "POST",
+
+                                    headers: {
+                                        "Content-Type":
+                                            "application/json"
+                                    },
+
+                                    body:
+                                        JSON.stringify({
+
+                                            razorpay_payment_id:
+                                                paymentResponse
+                                                .razorpay_payment_id,
+
+                                            razorpay_order_id:
+                                                paymentResponse
+                                                .razorpay_order_id,
+
+                                            razorpay_signature:
+                                                paymentResponse
+                                                .razorpay_signature
+
+                                        })
+                                }
+                            );
+
+
+                        const verifyResult =
+                            await verifyResponse.json();
+
+
+                        console.log(
+                            "Verification result:",
+                            verifyResult
+                        );
+
+
+                        /*
+                         * STEP 6
+                         * Check verification result
+                         */
+
+                        if (!verifyResult.success) {
+
+                            alert(
+                                verifyResult.message ||
+                                "Payment verification failed."
+                            );
+
+                            button.disabled =
+                                false;
+
+                            button.innerHTML = `
+                                <span>Pay ₹{{ total }}</span>
+                                <span class="payment-arrow">→</span>
+                            `;
+
+                            return;
+                        }
+
+
+                        /*
+                         * STEP 7
+                         * Payment verified successfully.
+                         *
+                         * Flask has created the
+                         * RevenuePilot order.
+                         */
+
+                        window.location.href =
+                            "/order/" +
+                            verifyResult.order_id;
+
+                    }
+
+
+                    catch (error) {
+
+                        console.error(
+                            "Verification error:",
+                            error
+                        );
+
+                        alert(
+                            "Payment verification failed."
+                        );
+
+                        button.disabled =
+                            false;
+
+                        button.innerHTML = `
+                            <span>Pay ₹{{ total }}</span>
+                            <span class="payment-arrow">→</span>
+                        `;
+                    }
+
+                },
+
+
+            /*
+             * If user closes Razorpay
+             * without completing payment
+             */
+
+            modal: {
+
+                ondismiss:
+                    function() {
+
+                        button.disabled =
+                            false;
+
+                        button.innerHTML = `
+                            <span>Pay ₹{{ total }}</span>
+                            <span class="payment-arrow">→</span>
+                        `;
+
+                    }
+
+            },
+
+
+            /*
+             * Optional customer information
+             */
+
+            prefill: {
+
+                name:
+                    "RevenuePilot User"
+
+            },
+
+
+            /*
+             * Razorpay theme
+             */
+
+            theme: {
+
+                color:
+                    "#635bff"
+
+            }
+
+        };
+
+
+        /*
+         * STEP 8
+         * Open Razorpay Checkout
+         */
+
+        const razorpay =
+            new Razorpay(options);
+
+
+        razorpay.open();
+
+
+        /*
+         * Handle payment failure
+         */
+
+        razorpay.on(
+            "payment.failed",
+            function(response) {
+
+                console.error(
+                    "Payment failed:",
+                    response.error
+                );
+
+                alert(
+                    "Payment failed. Please try again."
+                );
+
+                button.disabled =
+                    false;
+
+                button.innerHTML = `
+                    <span>Pay ₹{{ total }}</span>
+                    <span class="payment-arrow">→</span>
+                `;
+
+            }
+        );
+
+    }
+
+
+    catch (error) {
+
+        console.error(
+            "Payment error:",
+            error
+        );
+
+        alert(
+            "Unable to start payment. " +
+            "Check the Flask terminal."
+        );
+
+        button.disabled =
+            false;
+
+        button.innerHTML = `
+            <span>Pay ₹{{ total }}</span>
+            <span class="payment-arrow">→</span>
+        `;
     }
 
 }

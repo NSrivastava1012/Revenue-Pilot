@@ -3,9 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Your Cart | RevenuePilot</title>
 
@@ -17,135 +15,490 @@
 
         body {
             margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f7f7fb;
-            color: #171717;
+            font-family: Arial, Helvetica, sans-serif;
+            background:
+                radial-gradient(circle at 10% 0%, rgba(99, 91, 255, 0.08), transparent 30%),
+                #f7f7fb;
+            color: #111318;
         }
 
+        /* =========================
+           PAGE
+        ========================== */
+
         .container {
-            max-width: 1000px;
-            margin: 50px auto;
-            padding: 20px;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 55px 28px 70px;
+        }
+
+        /* =========================
+           HEADER
+        ========================== */
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 34px;
+        }
+
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .eyebrow {
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1.8px;
+            text-transform: uppercase;
+            color: #635bff;
         }
 
         h1 {
-            margin-bottom: 30px;
+            margin: 0;
+            font-size: 42px;
+            line-height: 1.05;
+            letter-spacing: -1.5px;
         }
 
-        .cart-item {
+        .subtitle {
+            margin: 0;
+            color: #747782;
+            font-size: 15px;
+        }
+
+        .cart-count-label {
+            padding: 10px 15px;
             background: white;
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 15px;
+            border: 1px solid #e8e8ee;
+            border-radius: 999px;
+            color: #565963;
+            font-size: 13px;
+            font-weight: 700;
+            box-shadow: 0 5px 18px rgba(20, 20, 40, 0.04);
+        }
 
+        /* =========================
+           CART LAYOUT
+        ========================== */
+
+        .cart-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 24px;
+            align-items: start;
+        }
+
+        .cart-products {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
+            flex-direction: column;
+            gap: 14px;
+        }
 
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        /* =========================
+           CART ITEM
+        ========================== */
+
+        .cart-item {
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid #ebebf0;
+            border-radius: 18px;
+            padding: 22px;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 25px;
+            align-items: center;
+            box-shadow: 0 8px 28px rgba(20, 20, 40, 0.045);
+            transition:
+                transform 0.2s ease,
+                box-shadow 0.2s ease,
+                border-color 0.2s ease;
+        }
+
+        .cart-item:hover {
+            transform: translateY(-2px);
+            border-color: #dddafc;
+            box-shadow: 0 14px 35px rgba(20, 20, 40, 0.08);
+        }
+
+        .product-section {
+            min-width: 0;
         }
 
         .product-name {
             font-size: 18px;
-            font-weight: bold;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+            margin-bottom: 7px;
         }
 
-        .product-info {
-            color: #666;
-            margin-top: 8px;
+        .product-price {
+            color: #737680;
+            font-size: 14px;
+            margin-bottom: 17px;
         }
 
-        .subtotal {
-            font-weight: bold;
-            font-size: 18px;
-        }
+        /* =========================
+           QUANTITY
+        ========================== */
 
-        .cart-total {
-            background: white;
-            padding: 25px;
-            border-radius: 12px;
-            margin-top: 25px;
-
-            display: flex;
-            justify-content: space-between;
+        .quantity-wrapper {
+            display: inline-flex;
             align-items: center;
-        }
-
-        .total {
-            font-size: 24px;
-            font-weight: bold;
-        }
-
-        .checkout-btn {
-            background: #635bff;
-            color: white;
-            border: none;
-            padding: 14px 24px;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 16px;
-        }
-
-        .checkout-btn:hover {
-            opacity: 0.9;
-        }
-
-        .empty {
-            background: white;
-            padding: 50px;
-            text-align: center;
-            border-radius: 12px;
-        }
-
-        .back {
-            display: inline-block;
-            margin-top: 20px;
-            color: #635bff;
-            text-decoration: none;
+            background: #f7f7fa;
+            border: 1px solid #e5e5eb;
+            border-radius: 11px;
+            padding: 3px;
         }
 
         .quantity-controls {
             display: flex;
             align-items: center;
-            gap: 10px;
-            margin-top: 10px;
+            gap: 2px;
         }
 
         .quantity-controls button {
-            width: 30px;
-            height: 30px;
-            border: 1px solid #ddd;
+            width: 34px;
+            height: 34px;
+            border: none;
             background: white;
-            border-radius: 6px;
+            color: #17181d;
+            border-radius: 8px;
             cursor: pointer;
             font-size: 18px;
+            line-height: 1;
+            transition: all 0.18s ease;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
         }
 
-        .quantity-controls span {
-            min-width: 25px;
-            text-align: center;
-            font-weight: bold;
-        }
-
-        .remove-btn {
-            margin-top: 10px;
-            background: #fff;
-            color: #d33;
-            border: 1px solid #d33;
-            padding: 7px 12px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .remove-btn:hover {
-            background: #d33;
+        .quantity-controls button:hover {
+            background: #635bff;
             color: white;
         }
 
-        .checkout-btn {
-            display: inline-block;
-            text-decoration: none;
+        .quantity-controls button:active {
+            transform: scale(0.94);
+        }
+
+        .quantity-controls span {
+            width: 40px;
             text-align: center;
+            font-size: 14px;
+            font-weight: 800;
+        }
+
+        /* =========================
+           RIGHT SIDE
+        ========================== */
+
+        .item-right {
+            min-width: 115px;
+            text-align: right;
+        }
+
+        .subtotal-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #92949c;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .subtotal {
+            font-size: 21px;
+            font-weight: 850;
+            letter-spacing: -0.5px;
+            margin-bottom: 14px;
+        }
+
+        .remove-btn {
+            background: transparent;
+            color: #e14b4b;
+            border: 1px solid #f0bcbc;
+            padding: 8px 13px;
+            border-radius: 9px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            transition: all 0.18s ease;
+        }
+
+        .remove-btn:hover {
+            background: #fff1f1;
+            border-color: #e14b4b;
+            transform: translateY(-1px);
+        }
+
+        /* =========================
+           SUMMARY
+        ========================== */
+
+        .summary-card {
+            background: white;
+            border: 1px solid #e9e9ef;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 12px 35px rgba(20, 20, 40, 0.07);
+            position: sticky;
+            top: 25px;
+        }
+
+        .summary-title {
+            font-size: 18px;
+            font-weight: 850;
+            margin-bottom: 22px;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: #70727b;
+            font-size: 14px;
+            margin-bottom: 13px;
+        }
+
+        .summary-row strong {
+            color: #18191e;
+        }
+
+        .summary-divider {
+            height: 1px;
+            background: #ededf1;
+            margin: 20px 0;
+        }
+
+        .summary-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            margin-bottom: 22px;
+        }
+
+        .summary-total span:first-child {
+            font-size: 14px;
+            color: #73757d;
+        }
+
+        .total-price {
+            font-size: 29px;
+            font-weight: 900;
+            letter-spacing: -1px;
+        }
+
+        /* =========================
+           CHECKOUT BUTTON
+        ========================== */
+
+        .checkout-btn {
+            width: 100%;
+            min-height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 0 17px 0 20px;
+
+            background: #15171c;
+            color: white;
+            border: none;
+            border-radius: 13px;
+
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 800;
+
+            cursor: pointer;
+
+            box-shadow: 0 8px 20px rgba(20, 20, 30, 0.15);
+
+            transition:
+                background 0.2s ease,
+                transform 0.2s ease,
+                box-shadow 0.2s ease;
+        }
+
+        .checkout-btn:hover {
+            background: #635bff;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 25px rgba(99, 91, 255, 0.25);
+        }
+
+        .checkout-btn:active {
+            transform: translateY(0);
+        }
+
+        .checkout-arrow {
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            background: rgba(255, 255, 255, 0.13);
+            border-radius: 9px;
+
+            font-size: 18px;
+            transition: transform 0.2s ease;
+        }
+
+        .checkout-btn:hover .checkout-arrow {
+            transform: translateX(3px);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* =========================
+           CONTINUE SHOPPING
+        ========================== */
+
+        .back {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            margin-top: 25px;
+
+            color: #635bff;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 700;
+
+            transition: gap 0.2s ease;
+        }
+
+        .back:hover {
+            gap: 11px;
+        }
+
+        /* =========================
+           EMPTY CART
+        ========================== */
+
+        .empty {
+            background: white;
+            border: 1px solid #e9e9ef;
+            border-radius: 22px;
+            padding: 75px 30px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(20, 20, 40, 0.05);
+        }
+
+        .empty-icon {
+            width: 72px;
+            height: 72px;
+            margin: 0 auto 22px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            background: #f0efff;
+            border-radius: 20px;
+
+            font-size: 35px;
+        }
+
+        .empty h2 {
+            margin: 0 0 10px;
+            font-size: 25px;
+        }
+
+        .empty p {
+            margin: 0;
+            color: #777982;
+            font-size: 14px;
+        }
+
+        .empty-shopping {
+            display: inline-flex;
+            margin-top: 25px;
+            padding: 12px 18px;
+
+            background: #15171c;
+            color: white;
+            text-decoration: none;
+
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 750;
+
+            transition: background 0.2s ease;
+        }
+
+        .empty-shopping:hover {
+            background: #635bff;
+        }
+
+        /* =========================
+           MOBILE
+        ========================== */
+
+        @media (max-width: 800px) {
+
+            .container {
+                padding: 35px 18px 50px;
+            }
+
+            .page-header {
+                align-items: flex-start;
+                gap: 15px;
+                flex-direction: column;
+            }
+
+            h1 {
+                font-size: 34px;
+            }
+
+            .cart-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .summary-card {
+                position: static;
+            }
+        }
+
+        @media (max-width: 520px) {
+
+            .cart-item {
+                grid-template-columns: 1fr;
+                gap: 18px;
+                padding: 18px;
+            }
+
+            .item-right {
+                min-width: 0;
+                width: 100%;
+                text-align: left;
+
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 15px;
+            }
+
+            .subtotal {
+                margin-bottom: 0;
+            }
+
+            .subtotal-label {
+                display: none;
+            }
+
+            .remove-btn {
+                margin-left: auto;
+            }
+
+            .summary-card {
+                padding: 20px;
+            }
+
+            .total-price {
+                font-size: 25px;
+            }
         }
 
     </style>
@@ -156,83 +509,175 @@
 
 <div class="container">
 
-    <h1>🛒 Your Cart</h1>
+    <!-- HEADER -->
+
+    <div class="page-header">
+
+        <div class="header-left">
+
+            <div class="eyebrow">
+                RevenuePilot
+            </div>
+
+            <h1>
+                Your Cart
+            </h1>
+
+            <p class="subtitle">
+                Review your items before checkout.
+            </p>
+
+        </div>
+
+        <div class="cart-count-label">
+            {{ items|length }} product{% if items|length != 1 %}s{% endif %}
+        </div>
+
+    </div>
+
 
     {% if items %}
 
-        {% for item in items %}
+    <div class="cart-layout">
 
-        <div class="cart-item">
+        <!-- PRODUCTS -->
 
-            <div>
+        <div class="cart-products">
 
-                <div class="product-name">
-                    {{ item.product.name }}
-                </div>
+            {% for item in items %}
 
-                <div class="product-info">
+            <div class="cart-item">
 
-                    ₹{{ item.product.price }}
+                <div class="product-section">
 
-                    <div class="quantity-controls">
+                    <div class="product-name">
+                        {{ item.product.name }}
+                    </div>
 
-                        <button
-                            onclick="changeQuantity(
-                                {{ item.product.id }},
-                                {{ item.quantity - 1 }}
-                            )">
+                    <div class="product-price">
+                        ₹{{ item.product.price }} per item
+                    </div>
+
+                    <div class="quantity-wrapper">
+
+                        <div class="quantity-controls">
+
+                            <button
+                                type="button"
+                                onclick="changeQuantity(
+                                    {{ item.product.id }},
+                                    {{ item.quantity - 1 }}
+                                )">
                                 −
-                        </button>
+                            </button>
 
-                        <span>
-                            {{ item.quantity }}
-                        </span>
+                            <span>
+                                {{ item.quantity }}
+                            </span>
 
-                        <button
-                            onclick="changeQuantity(
-                                {{ item.product.id }},
-                                {{ item.quantity + 1 }}
-                            )">
+                            <button
+                                type="button"
+                                onclick="changeQuantity(
+                                    {{ item.product.id }},
+                                    {{ item.quantity + 1 }}
+                                )">
                                 +
-                        </button>
+                            </button>
+
+                        </div>
 
                     </div>
 
                 </div>
 
-            </div>
 
-            <div>
+                <div class="item-right">
 
-                <div class="subtotal">
+                    <div>
 
-                    ₹{{ item.subtotal }}
+                        <div class="subtotal-label">
+                            Subtotal
+                        </div>
 
-                </div>
+                        <div class="subtotal">
+                            ₹{{ item.subtotal }}
+                        </div>
 
-                <button
-                    class="remove-btn"
-                    onclick="removeItem(
-                        {{ item.product.id }}
-                    )">
+                    </div>
+
+                    <button
+                        type="button"
+                        class="remove-btn"
+                        onclick="removeItem(
+                            {{ item.product.id }}
+                        )">
 
                         Remove
 
-                </button>
+                    </button>
+
+                </div>
 
             </div>
 
+            {% endfor %}
+
         </div>
 
-        {% endfor %}
 
-        <div class="cart-total">
+        <!-- ORDER SUMMARY -->
 
-            <div>
+        <div class="summary-card">
 
-                <div>Total</div>
+            <div class="summary-title">
+                Order Summary
+            </div>
 
-                <div class="total">
+            <div class="summary-row">
+
+                <span>
+                    Products
+                </span>
+
+                <strong>
+                    {{ items|length }}
+                </strong>
+
+            </div>
+
+            <div class="summary-row">
+
+                <span>
+                    Items
+                </span>
+
+                <strong>
+                    {{ items|sum(attribute='quantity') }}
+                </strong>
+
+            </div>
+
+            <div class="summary-row">
+
+                <span>
+                    Delivery
+                </span>
+
+                <strong>
+                    Free
+                </strong>
+
+            </div>
+
+            <div class="summary-divider"></div>
+
+            <div class="summary-total">
+
+                <span>
+                    Total
+                </span>
+
+                <div class="total-price">
                     ₹{{ total }}
                 </div>
 
@@ -242,105 +687,135 @@
                 href="/checkout"
                 class="checkout-btn">
 
+                <span>
                     Proceed to Checkout
+                </span>
+
+                <span class="checkout-arrow">
+                    →
+                </span>
 
             </a>
 
         </div>
 
-    {% else %}
+    </div>
 
-        <div class="empty">
-
-            <h2>Your cart is empty</h2>
-
-            <p>
-                Ask RevenuePilot to help you find something.
-            </p>
-
-        </div>
-
-    {% endif %}
 
     <a href="/" class="back">
         ← Continue Shopping
     </a>
 
+
+    {% else %}
+
+    <!-- EMPTY CART -->
+
+    <div class="empty">
+
+        <div class="empty-icon">
+            🛒
+        </div>
+
+        <h2>
+            Your cart is empty
+        </h2>
+
+        <p>
+            Ask RevenuePilot to help you find something you'll love.
+        </p>
+
+        <a href="/" class="empty-shopping">
+            Start Shopping →
+        </a>
+
+    </div>
+
+    {% endif %}
+
 </div>
+
 
 <script>
 
-async function changeQuantity(
-    productId,
-    quantity
-) {
+async function changeQuantity(productId, quantity) {
 
     if (quantity <= 0) {
-
         await removeItem(productId);
-
         return;
     }
 
-    const response = await fetch(
-        "/cart/update",
-        {
-            method: "POST",
+    try {
 
-            headers: {
-                "Content-Type": "application/json"
-            },
+        const response = await fetch(
+            "/cart/update",
+            {
+                method: "POST",
 
-            body: JSON.stringify({
-                product_id: productId,
-                quantity: quantity
-            })
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    product_id: productId,
+                    quantity: quantity
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!result.success) {
+            alert(result.message || "Unable to update quantity.");
+            return;
         }
-    );
 
-    const result = await response.json();
+        location.reload();
 
-    if (!result.success) {
+    } catch (error) {
 
-        alert(result.message);
+        console.error("Quantity update error:", error);
 
-        return;
+        alert("Something went wrong while updating your cart.");
     }
-
-    location.reload();
 }
 
 
-async function removeItem(
-    productId
-) {
+async function removeItem(productId) {
 
-    const response = await fetch(
-        "/cart/update",
-        {
-            method: "POST",
+    try {
 
-            headers: {
-                "Content-Type": "application/json"
-            },
+        const response = await fetch(
+            "/cart/update",
+            {
+                method: "POST",
 
-            body: JSON.stringify({
-                product_id: productId,
-                quantity: 0
-            })
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    product_id: productId,
+                    quantity: 0
+                })
+            }
+        );
+
+        const result = await response.json();
+
+        if (!result.success) {
+            alert(result.message || "Unable to remove item.");
+            return;
         }
-    );
 
-    const result = await response.json();
+        location.reload();
 
-    if (!result.success) {
+    } catch (error) {
 
-        alert(result.message);
+        console.error("Remove item error:", error);
 
-        return;
+        alert("Something went wrong while removing the item.");
     }
-
-    location.reload();
 }
 
 </script>

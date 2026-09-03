@@ -27,6 +27,11 @@ class Order(db.Model):
         default="placed"
     )
 
+    payment_id = db.Column(
+        db.String(100),
+        nullable=True
+    )
+
     created_at = db.Column(
         db.DateTime,
         default=datetime.utcnow
