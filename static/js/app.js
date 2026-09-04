@@ -188,110 +188,173 @@ function updateCart() {
    UPDATE SERVER-BACKED CART UI
 ===================================================== */
 
-function updateServerCartUI(
-    cartCount,
-    cartTotal,
-    cartItems
-) {
+/* =====================================================
+   UPDATE SERVER-BACKED CART UI
+===================================================== */
 
-    /* ---------------------------------------------
-       NAVBAR CART COUNT
-    --------------------------------------------- */
+function updateServerCartUI(cartCount, cartTotal, cartItems) {
 
-    const navCartCount =
-        document.querySelector(".nav-cart-count");
+    const count = Number(cartCount || 0);
+    const total = Number(cartTotal || 0);
+
+    // --------------------------------------------------------
+    // NAVBAR CART COUNT
+    // --------------------------------------------------------
+
+    const navCartCount = document.querySelector(
+        ".nav-cart-count, #cart-count"
+    );
 
     if (navCartCount) {
+        navCartCount.textContent = count;
+        navCartCount.style.display = "inline-flex";
+    }
 
-        if (cartCount > 0) {
+    // --------------------------------------------------------
+    // NAVBAR CART TEXT
+    // --------------------------------------------------------
 
-            navCartCount.textContent =
-                cartCount;
+    const navCartText = document.querySelector(
+        ".nav-cart-text, #nav-cart-text"
+    );
 
-            navCartCount.style.display =
-                "inline-flex";
+    if (navCartText) {
+        navCartText.textContent =
+            count === 1
+                ? "Cart (1)"
+                : `Cart (${count})`;
+    }
+
+    // --------------------------------------------------------
+    // HOMEPAGE CART TOTAL
+    // --------------------------------------------------------
+
+    const cartTotalElement =
+        document.getElementById("cart-total");
+
+    if (cartTotalElement) {
+
+        cartTotalElement.textContent =
+            `₹${total.toLocaleString("en-IN")}`;
+    }
+
+    // --------------------------------------------------------
+    // HOMEPAGE CART ITEMS
+    // --------------------------------------------------------
+
+    const cartItemsElement =
+        document.getElementById("cart-items");
+
+    if (cartItemsElement) {
+
+        if (!cartItems || cartItems.length === 0) {
+
+            cartItemsElement.innerHTML = `
+                <div class="rp-empty-cart">
+                    <div class="rp-empty-cart-icon">🛒</div>
+
+                    <div>
+                        <strong>Your cart is empty</strong>
+                        <p>Add something to get started.</p>
+                    </div>
+                </div>
+            `;
 
         } else {
 
-            navCartCount.textContent = "0";
+            cartItemsElement.innerHTML =
+                cartItems.map(item => {
 
-            navCartCount.style.display =
-                "inline-flex";
+                    const itemPrice =
+                        Number(item.price || 0);
+
+                    const itemSubtotal =
+                        Number(
+                            item.subtotal ||
+                            itemPrice * item.quantity
+                        );
+
+                    return `
+                        <div class="rp-cart-item">
+
+                            <div class="rp-cart-item-info">
+
+                                <strong>
+                                    ${escapeHtml(item.name)}
+                                </strong>
+
+                                <span>
+                                    ${item.quantity}
+                                    ×
+                                    ₹${itemPrice.toLocaleString("en-IN")}
+                                </span>
+
+                            </div>
+
+                            <strong>
+                                ₹${itemSubtotal.toLocaleString("en-IN")}
+                            </strong>
+
+                        </div>
+                    `;
+
+                }).join("");
         }
     }
 
+    // --------------------------------------------------------
+    // CART SUMMARY TEXT
+    // --------------------------------------------------------
 
-    /* ---------------------------------------------
-       HOMEPAGE CART TOTAL
-    --------------------------------------------- */
+    const cartCountText =
+        document.querySelector(
+            ".rp-cart-count-text"
+        );
 
-    const totalElement =
-        document.getElementById("cart-total");
+    if (cartCountText) {
 
-    if (totalElement) {
-
-        totalElement.textContent =
-            `₹${Number(cartTotal || 0)
-                .toLocaleString("en-IN")}`;
+        cartCountText.textContent =
+            count === 0
+                ? "Your cart is empty"
+                : count === 1
+                    ? "1 item waiting for checkout"
+                    : `${count} items waiting for checkout`;
     }
 
+    // --------------------------------------------------------
+    // CHECKOUT BUTTON
+    // --------------------------------------------------------
 
-    /* ---------------------------------------------
-       HOMEPAGE CART ITEMS
-    --------------------------------------------- */
+    const checkoutButton =
+        document.querySelector(
+            ".rp-checkout-button"
+        );
 
-    const itemsElement =
-        document.getElementById("cart-items");
+    if (checkoutButton) {
 
-    if (!itemsElement) {
-        return;
+        if (count === 0) {
+
+            checkoutButton.classList.add(
+                "disabled"
+            );
+
+            checkoutButton.setAttribute(
+                "aria-disabled",
+                "true"
+            );
+
+        } else {
+
+            checkoutButton.classList.remove(
+                "disabled"
+            );
+
+            checkoutButton.removeAttribute(
+                "aria-disabled"
+            );
+        }
     }
-
-
-    if (!cartItems || cartItems.length === 0) {
-
-        itemsElement.innerHTML = `
-            <p class="empty-cart">
-                Your cart is empty.
-            </p>
-        `;
-
-        return;
-    }
-
-
-    itemsElement.innerHTML = "";
-
-    cartItems.forEach(item => {
-
-        const div =
-            document.createElement("div");
-
-        div.className = "cart-item";
-
-        div.innerHTML = `
-            <div>
-                <strong>
-                    ${escapeHtml(item.name)}
-                </strong>
-
-                <span>
-                    ${item.quantity} ×
-                    ₹${Number(item.price)
-                        .toLocaleString("en-IN")}
-                </span>
-            </div>
-
-            <div>
-                ₹${Number(item.subtotal)
-                    .toLocaleString("en-IN")}
-            </div>
-        `;
-
-        itemsElement.appendChild(div);
-    });
 }
-
 
 /* =====================================================
    AI CHAT

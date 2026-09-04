@@ -958,22 +958,10 @@ def run_agent(user_message, user_id=1):
             None
         )
 
-    # --------------------------------------------------------
-    # VIEW CART
-    # --------------------------------------------------------
-
-    if is_view_cart_intent(message):
-
-        cart = view_cart(
-            user_id
-        )
-
-        return {
-            "success": True,
-            "response": format_cart_response(
-                cart
-            )
-        }
+    # ========================================================
+    # IMPORTANT:
+    # ADD / REMOVE MUST BE CHECKED BEFORE VIEW CART
+    # ========================================================
 
     # --------------------------------------------------------
     # ADD FROM PREVIOUS SEARCH
@@ -997,8 +985,11 @@ def run_agent(user_message, user_id=1):
                     message
                 )
 
-                # Avoid treating the position number
-                # as the quantity.
+                # "Add first one" contains no quantity.
+                # extract_quantity() may interpret "first"
+                # differently in some cases, so make sure
+                # the position itself is never treated as
+                # the quantity.
                 if quantity == position:
                     quantity = 1
 
@@ -1025,6 +1016,14 @@ def run_agent(user_message, user_id=1):
                         "Unable to add the product."
                     )
                 }
+
+            return {
+                "success": False,
+                "response": (
+                    "I couldn't find that product "
+                    "from your previous search."
+                )
+            }
 
     # --------------------------------------------------------
     # EXACT PRODUCT ADD
@@ -1067,10 +1066,56 @@ def run_agent(user_message, user_id=1):
             }
 
     # --------------------------------------------------------
-    # REMOVE PRODUCT
+    # REMOVE FROM PREVIOUS SEARCH
     # --------------------------------------------------------
 
     if is_remove_intent(message):
+
+        position = extract_product_position(
+            message
+        )
+
+        if position is not None:
+
+            product = get_last_search_product(
+                position
+            )
+
+            if product:
+
+                result = remove_from_cart(
+                    user_id,
+                    product.id
+                )
+
+                if result.get("success"):
+
+                    return {
+                        "success": True,
+                        "response": format_remove_response(
+                            product
+                        )
+                    }
+
+                return {
+                    "success": False,
+                    "response": result.get(
+                        "message",
+                        "Unable to remove the product."
+                    )
+                }
+
+            return {
+                "success": False,
+                "response": (
+                    "I couldn't find that product "
+                    "from your previous search."
+                )
+            }
+
+        # ----------------------------------------------------
+        # REMOVE EXACT PRODUCT BY NAME
+        # ----------------------------------------------------
 
         product = find_requested_product(
             message
@@ -1099,6 +1144,23 @@ def run_agent(user_message, user_id=1):
                     "Unable to remove the product."
                 )
             }
+
+    # --------------------------------------------------------
+    # VIEW CART
+    # --------------------------------------------------------
+
+    if is_view_cart_intent(message):
+
+        cart = view_cart(
+            user_id
+        )
+
+        return {
+            "success": True,
+            "response": format_cart_response(
+                cart
+            )
+        }
 
     # --------------------------------------------------------
     # SEARCH
@@ -1305,11 +1367,13 @@ RULES:
 7. Be concise and helpful.
 8. If the customer asks to add something to the cart,
    do not claim it was added unless the backend confirms it.
-9. If the customer is asking for a product recommendation,
-   recommend only relevant catalog products.
-10. Do not invent stock quantities.
-11. Do not invent discounts.
-12. Do not claim payment has been completed.
+9. If the customer asks to remove something from the cart,
+   do not claim it was removed unless the backend confirms it.
+10. If the customer is asking for a product recommendation,
+    recommend only relevant catalog products.
+11. Do not invent stock quantities.
+12. Do not invent discounts.
+13. Do not claim payment has been completed.
 """
 
     response = ask_ollama(
@@ -1320,8 +1384,8 @@ RULES:
 
         response = (
             "I can help you search products, "
-            "add items to your cart, view your cart, "
-            "and complete your purchase."
+            "add items to your cart, remove items, "
+            "view your cart, and complete your purchase."
         )
 
     response = normalize_currency(
